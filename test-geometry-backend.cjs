@@ -1,0 +1,42 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+class Sheet{constructor(){this.rows=[];}appendRow(r){this.rows.push(r);}setFrozenRows(){}getLastRow(){return this.rows.length;}getDataRange(){return{getValues:()=>this.rows.map(r=>r.slice())};}getRange(r,c,h,w){return{setValues:values=>values.forEach((row,i)=>{this.rows[r+i-1]||=[];row.forEach((v,j)=>this.rows[r+i-1][c+j-1]=v);})};}}
+const sheets={},props={},ss={getSheetByName:n=>sheets[n],insertSheet:n=>sheets[n]=new Sheet()};
+const context=vm.createContext({console,Date,spreadsheet_:()=>ss,SpreadsheetApp:{flush(){}},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||null,setProperty:(k,v)=>props[k]=v})}});
+vm.runInContext(fs.readFileSync('geometry-backend.gs','utf8'),context);
+const identity={className:'SG1A',id:1,name:'同步測試'},params={...identity,ids:'a,b'};
+const answer=(id,topic=1,isCorrect=true)=>({id,topic,isCorrect,studentAnswer:'AB',correctAnswer:'CD',question:'TEST',timestamp:new Date().toISOString(),figure:'<svg><path d="M 1 2 L 3 4"/></svg>'});
+let initial=context.geo26Player_(params);assert.equal(initial.state.epoch,':');
+context.geo26Save_({player:identity,epoch:'',answers:[answer('a'),answer('b',2,false)]});
+context.geo26Save_({player:identity,epoch:':',answers:[answer('a'),answer('b',2,false)]});
+let data=context.geo26Player_(params);assert.equal(data.received.length,2);assert.equal(data.state.topics[0].total,1);assert.equal(data.state.topics[1].total,1);assert.equal(data.state.wrongAnswers.length,1);assert.ok(data.state.wrongAnswers[0].figure.includes('<svg>'));assert.equal(data.bossHp,299955);
+assert.equal(context.geo26Dashboard_('SG1A').players[0].total,2);assert.equal(context.geo26Dashboard_('SG1B').players.length,0);assert.equal(context.geo26Dashboard_('').angleMistakes.length,1);
+for(let i=0;i<4;i++)context.geo26Save_({player:identity,epoch:':',answers:[answer('level-'+i)]});
+assert.equal(context.geo26Player_(params).state.topics[0].level,2);
+// Reproduce a snapshot committed before journal append, then retry.
+const snap=context.geo26Read_(context.geo26Sheets_(),identity);context.geo26Apply_(snap.state,answer('partial'));snap.state.appliedIds.push('partial');context.geo26Store_(context.geo26Sheets_(),identity,snap.state);
+const before=context.geo26Player_(params).state.topics[0].total;context.geo26Save_({player:identity,epoch:':',answers:[answer('partial')]});assert.equal(context.geo26Player_(params).state.topics[0].total,before);
+context.geo26Reset_('resetPlayer',{...identity,resetId:'reset1'});data=context.geo26Player_(params);assert.equal(data.state.topics[0].total,0);assert.ok(data.state.epoch.endsWith(':reset1'));assert.equal(context.geo26Save_({player:identity,epoch:':',answers:[answer('old')]}).stale,true);
+context.geo26Save_({player:identity,epoch:data.state.epoch,answers:[answer('after')]});
+context.geo26Reset_('resetClass',{className:'SG1A',resetId:'reset2'});assert.equal(context.geo26Dashboard_('SG1A').players.length,0);assert.equal(context.geo26Dashboard_('SG1A').resetId,'reset2');assert.equal(context.geo26Player_(params).state.topics[0].total,0);
+assert.ok(Object.keys(sheets).every(k=>k.startsWith('幾何26_')));assert.throws(()=>context.geo26Identity_({className:'SG1B',id:29}));assert.throws(()=>context.geo26Attempt_(answer('invalid',3)));
+assert.equal(context.geo26Attempt_({...answer('x'),figure:'<svg onload="alert(1)"></svg>'}).figure,'');
+console.log('PASS: isolated geometry sheets, class filtering, 3 topics, 50 EXP, persisted answers/figures, deduplication, interrupted-write retry, reset receipts, stale epoch rejection; no production data used.');
+async function frontendContract(){
+ const scripts=who=>[...fs.readFileSync(`geometry-${who}.html`,'utf8').matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].find(m=>m[1].includes('const TOPICS'))[1];
+ const calls=[],node={textContent:'',value:'SG1A'},base={console,URL,URLSearchParams,AbortSignal,Date,clearTimeout(){},setTimeout(){},document:{getElementById:()=>node,addEventListener(){}},window:{GEOMETRY_CONFIG:{apiUrl:'https://example.test/exec?game=geometry26'},addEventListener(){}}};
+ base.fetch=async(url,options={})=>{
+  url=new URL(url);assert.equal(url.searchParams.get('game'),'geometry26');calls.push(url.searchParams.get('action'));
+  if(options.method==='POST'){context.geo26Save_(JSON.parse(options.body.get('data')));return {ok:true};}
+  const value=url.searchParams.get('action')==='dashboard'?context.geo26Dashboard_(url.searchParams.get('className')||''):context.geo26Player_(Object.fromEntries(url.searchParams));
+  return {ok:true,json:async()=>JSON.parse(JSON.stringify(value))};
+ };
+ const student=vm.createContext({...base});vm.runInContext(scripts('student'),student);
+ vm.runInContext(`player={className:'SG1B',id:1,name:'TEST'};state=createProgress();pending=[${JSON.stringify(answer('browser-sync',4))}];applyAttempt(state,pending[0]);saveLocal=()=>{};updateProgressUI=()=>{};`,student);
+ await vm.runInContext('sync()',student);assert.equal(vm.runInContext('pending.length',student),0);assert.equal(vm.runInContext('state.topics[3].correct',student),1);
+ await vm.runInContext('sync()',student);assert.equal(context.geo26Dashboard_('SG1B').players[0].total,1);
+ const teacher=vm.createContext({...base});vm.runInContext(scripts('teacher'),teacher);const data=await vm.runInContext('remoteSnapshot()',teacher);
+ // Default fake selector is SG1A; change it to SG1B for the second device.
+ node.value='SG1B';const linked=await vm.runInContext('remoteSnapshot()',teacher);assert.equal(linked.players[0].topics[3].correct,1);assert.equal(linked.bossHp,299955);
+ assert.ok(calls.includes('save')&&calls.includes('dashboard'));console.log('PASS: actual student sync() -> independent backend -> teacher remoteSnapshot(); receipts drain queue, repeated sync does not double score.');
+}
+frontendContract().catch(e=>{console.error(e);process.exitCode=1;});
