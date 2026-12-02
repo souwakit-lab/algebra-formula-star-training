@@ -1,0 +1,15 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync('geometry-teacher.html','utf8'),scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)];
+for(const [,code] of scripts)new vm.Script(code);
+const script=scripts.find(m=>m[1].includes('const TOPICS'))[1],context=vm.createContext({window:{GEOMETRY_CONFIG:{apiUrl:''}},document:{addEventListener(){}}});vm.runInContext(script,context);
+const players=[{className:'SG1A',id:1,name:'測試甲',topics:[{level:3,xp:20,total:12},{level:1,xp:0,total:0},{level:1,xp:0,total:0},{level:2,xp:10,total:6}]},{className:'SG1A',id:2,name:'測試乙',topics:[{level:1,xp:30,total:3},{level:2,xp:0,total:5},{level:1,xp:0,total:0},{level:1,xp:0,total:0}]},{className:'SG1B',id:1,name:'測試丙',topics:[{level:7,xp:0,total:30},{level:2,xp:10,total:6},{level:1,xp:0,total:0},{level:1,xp:0,total:0}]}];
+context.fixture=players;
+let s=vm.runInContext('topicStatistics(fixture,1)',context);assert.equal(s.count,3);assert.equal(s.totalScore,450);assert.equal(s.averageScore,150);assert.equal(s.maxLevel,7);assert.equal(s.levels[7],1);
+s=vm.runInContext('topicStatistics(fixture.filter(p=>p.className==="SG1A"),1)',context);assert.equal(s.count,2);assert.equal(s.totalScore,150);assert.equal(s.averageScore,75);assert.equal(s.maxLevel,3);
+s=vm.runInContext('topicStatistics(fixture,2)',context);assert.equal(s.count,2);assert.equal(s.totalScore,110);assert.equal(s.maxLevel,2);
+s=vm.runInContext('topicStatistics(fixture,4)',context);assert.equal(s.count,1);assert.equal(s.totalScore,60);
+s=vm.runInContext('topicStatistics([],4)',context);assert.equal(s.count,0);assert.equal(s.averageScore,0);assert.equal(s.maxLevel,0);
+for(const id of [1,2,4])assert.ok(html.includes(`id="tier-${id}-progress"`));
+assert.ok(html.includes('本級 ${topic.xp}/50 EXP'));assert.ok(html.includes('各級人數分布'));
+console.log('PASS: per-topic and class-filtered level/EXP summaries, inactive student exclusion, unlimited levels, empty states and inline script syntax.');
+module.exports=players;

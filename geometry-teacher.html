@@ -158,6 +158,12 @@ button,select { font:inherit; }
 
 .tier-row{grid-template-columns:10px minmax(112px,auto) minmax(23px,1fr) 22px}
 .tier-row small{font-size:10px}
+.tier-row .topic-progress-summary{color:#8ddbc0;font-size:11px;white-space:normal;line-height:1.5}
+.topic-detail-summary{font-size:16px;line-height:1.7;color:var(--muted);margin:0 0 12px}
+.topic-level-distribution{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+.topic-level-distribution span{padding:5px 9px;border:1px solid #40516b;border-radius:6px;color:var(--sky);font-size:16px}
+.topic-member-progress{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;font-size:16px;color:var(--mint)}
+.topic-member-progress b{color:var(--yellow)}
 #angle-mistakes-dialog{width:min(760px,calc(100% - 24px))}
 #angle-mistakes-button{width:auto;padding-inline:10px;white-space:nowrap}
 .angle-mistakes-table{max-height:55vh;overflow:auto;margin:12px 0}
@@ -403,6 +409,17 @@ function filterRanking(players) {
     return {...player,...topic,accuracy:topic.correct/topic.total,score:earnedXp(topic)};
   });
 }
+function topicStatistics(players,id) {
+  const members=players.filter(player=>Number(topicProgress(player,id).total)>0);
+  const levels={};let totalScore=0,maxScore=0,maxLevel=0;
+  members.forEach(player=>{
+    const topic=topicProgress(player,id),level=Number(topic.level)||1,score=earnedXp(topic);
+    levels[level]=(levels[level]||0)+1;
+    totalScore+=score;maxScore=Math.max(maxScore,score);maxLevel=Math.max(maxLevel,level);
+  });
+  return {members,count:members.length,levels,totalScore,maxScore,maxLevel,averageScore:members.length?totalScore/members.length:0};
+}
+function scoreText(value){return Number(value).toLocaleString('zh-Hant',{maximumFractionDigits:1});}
 function renderDashboard(data) {
   const players = filterRanking(data.players);
   const total = players.reduce((sum,player)=>sum+player.total,0);
@@ -421,6 +438,8 @@ function renderDashboard(data) {
     $(`tier-${id}-count`).textContent = activeCounts[index];
     $(`tier-${id}-bar`).style.width = `${100*activeCounts[index]/max}%`;
     $(`tier-${id}-stats`).textContent = `${total} 題 · 對 ${correct} · 錯 ${total-correct} · ${total ? Math.round(100*correct/total)+"%" : "--"}`;
+    const stats=topicStatistics(data.players,id);
+    $(`tier-${id}-progress`).textContent = stats.count ? `最高 Lv.${stats.maxLevel} · 累積 ${scoreText(stats.totalScore)} EXP · 平均 ${scoreText(stats.averageScore)} EXP` : '最高級別 -- · 累積 0 EXP · 平均 --';
   });
   renderRanking("xp-list",[...players].sort((a,b)=>b.score-a.score),player=>player.score);
   renderRanking("streak-list",[...players].sort((a,b)=>b.streak-a.streak),player=>player.streak);
@@ -593,7 +612,7 @@ document.addEventListener("DOMContentLoaded",initDashboard);
       }
       if (activePanel.classList.contains("tier-panel")) {
         title.textContent = "題型學習紀錄";
-        caption.textContent = `${scope} · 各題型參與學生`;
+        caption.textContent = `${scope} · 各題型級別與分數（分數以累積 EXP 計算；每級 50 EXP）`;
         const groups = document.createElement("div");
         groups.className = "focus-tier-grid";
         const players = latestData.players || [];
@@ -605,6 +624,11 @@ document.addEventListener("DOMContentLoaded",initDashboard);
           group.className = "focus-tier-group";
           const heading = document.createElement("h3");
           heading.textContent = `題型 ${level} · ${TOPICS[TOPIC_IDS[index]]} · ${members.length} 人`;
+          const stats=topicStatistics(players,TOPIC_IDS[index]);
+          const summary=document.createElement('p');summary.className='topic-detail-summary';
+          summary.textContent=stats.count ? `最高 Lv.${stats.maxLevel}｜累積 ${scoreText(stats.totalScore)} EXP｜平均 ${scoreText(stats.averageScore)} EXP｜最高分 ${scoreText(stats.maxScore)} EXP` : '尚未有此題型的作答紀錄';
+          const distribution=document.createElement('div');distribution.className='topic-level-distribution';distribution.setAttribute('aria-label','各級人數分布');
+          Object.keys(stats.levels).sort((a,b)=>Number(a)-Number(b)).forEach(level=>{const item=document.createElement('span');item.textContent=`Lv.${level}：${stats.levels[level]} 人`;distribution.append(item);});
           const roster = document.createElement("div");
           roster.className = "focus-roster";
           if (!members.length) roster.textContent = "暫無學生";
@@ -616,9 +640,15 @@ document.addEventListener("DOMContentLoaded",initDashboard);
             const details = document.createElement("small");
             details.textContent = [player.className, player.id ? `${player.id} 號` : ""].filter(Boolean).join(" · ");
             name.append(label,details);
+            const topic=topicProgress(player,TOPIC_IDS[index]);
+            const progress=document.createElement('div');progress.className='topic-member-progress';
+            const grade=document.createElement('b');grade.textContent=`Lv.${topic.level}`;
+            const current=document.createElement('span');current.textContent=`本級 ${topic.xp}/50 EXP`;
+            const score=document.createElement('span');score.textContent=`累積 ${scoreText(earnedXp(topic))} EXP`;
+            progress.append(grade,current,score);name.append(progress);
             roster.append(name);
           });
-          group.append(heading,roster);
+          group.append(heading,summary,distribution,roster);
           groups.append(group);
         });
         body.replaceChildren(groups);
@@ -749,9 +779,9 @@ document.addEventListener("DOMContentLoaded",initDashboard);
       <aside class="side-stack">
         <section class="tier-panel dark-panel">
           <div class="panel-heading"><strong>題型學習紀錄</strong><span id="updated-at">等待數據</span></div>
-          <div class="tier-row"><span class="tier-dot level-one"></span><b>題型一 · 找出等長線段</b><div><i id="tier-1-bar"></i></div><strong id="tier-1-count">0</strong><small id="tier-1-stats">0 題 · 對 0 · 錯 0 · --</small></div>
-          <div class="tier-row"><span class="tier-dot level-two"></span><b>題型二 · 用字母命名角</b><div><i id="tier-2-bar"></i></div><strong id="tier-2-count">0</strong><small id="tier-2-stats">0 題 · 對 0 · 錯 0 · --</small></div>
-          <div class="tier-row"><span class="tier-dot level-four"></span><b>題型三 · 將角換算成度數</b><div><i id="tier-4-bar"></i></div><strong id="tier-4-count">0</strong><small id="tier-4-stats">0 題 · 對 0 · 錯 0 · --</small></div>
+          <div class="tier-row"><span class="tier-dot level-one"></span><b>題型一 · 找出等長線段</b><div><i id="tier-1-bar"></i></div><strong id="tier-1-count">0</strong><small id="tier-1-stats">0 題 · 對 0 · 錯 0 · --</small><small class="topic-progress-summary" id="tier-1-progress">最高級別 -- · 累積 0 EXP · 平均 --</small></div>
+          <div class="tier-row"><span class="tier-dot level-two"></span><b>題型二 · 用字母命名角</b><div><i id="tier-2-bar"></i></div><strong id="tier-2-count">0</strong><small id="tier-2-stats">0 題 · 對 0 · 錯 0 · --</small><small class="topic-progress-summary" id="tier-2-progress">最高級別 -- · 累積 0 EXP · 平均 --</small></div>
+          <div class="tier-row"><span class="tier-dot level-four"></span><b>題型三 · 將角換算成度數</b><div><i id="tier-4-bar"></i></div><strong id="tier-4-count">0</strong><small id="tier-4-stats">0 題 · 對 0 · 錯 0 · --</small><small class="topic-progress-summary" id="tier-4-progress">最高級別 -- · 累積 0 EXP · 平均 --</small></div>
         </section>
         <section class="join-panel dark-panel">
           <div class="panel-heading"><strong>掃碼加入討伐</strong><i data-lucide="scan-line"></i></div>
