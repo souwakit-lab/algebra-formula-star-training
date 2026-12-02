@@ -172,6 +172,8 @@ button,select { font:inherit; }
 .angle-mistakes-table .angle-entry{overflow-wrap:anywhere;font-family:monospace}
 #join-qr{color:#172439;text-align:center;font-weight:700}
 #teacher-password{width:100%;margin:8px 0;padding:9px;border:1px solid #536684;border-radius:6px;background:#162238;color:#fff}
+#reset-topic{width:100%;margin:8px 0 12px;padding:10px;border:1px solid #536684;border-radius:6px;background:#162238;color:#fff;font-size:16px}
+#reset-scope-label{display:block;font-size:16px;margin-bottom:8px}
 </style>
   <style>
 .focus-trigger{display:flex;align-items:center;gap:9px;width:100%;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;font:inherit}
@@ -368,6 +370,7 @@ const $ = id => document.getElementById(id);
 let latestData = { players:[], angleMistakes:[], bossHp:BOSS_HP,bossMaxHp:BOSS_HP };
 let toastTimer;
 let requestNumber = 0;
+let resetScope = '';
 const classScope = () => $("class-filter").value;
 const topicScope = () => Number($("topic-filter").value);
 const escapeHtml = value => { const node=document.createElement("span"); node.textContent=value ?? ""; return node.innerHTML; };
@@ -486,22 +489,39 @@ function downloadReport() {
 }
 async function resetDashboard() {
   const button=$("confirm-reset-button");
+  const selected=$("reset-topic").value;
+  if(selected==='')return;
+  const topic=Number(selected);
   button.disabled=true;
   try {
     if (API_URL) {
+      if(topic&&!(await remoteSnapshot()).capabilities?.topicReset)throw Error('Topic reset unavailable');
       const url = new URL(API_URL);
       url.searchParams.set("action","resetClass");
       const resetId = globalThis.crypto?.randomUUID?.() || Date.now().toString(36);
-      const data = JSON.stringify({className:classScope(),password:$("teacher-password").value,resetId});
+      const data = JSON.stringify({className:resetScope,topic,password:$("teacher-password").value,resetId});
       await fetch(url,{method:"POST",mode:"no-cors",body:new URLSearchParams({data}),signal:AbortSignal.timeout(20000)});
       const receipt = await remoteSnapshot();
-      if (receipt.resetId !== resetId) throw Error("reset");
-    } else localRecords().filter(record=>!classScope()||record.identity.className===classScope()).forEach(record=>localStorage.removeItem(record.key));
+      if ((topic?receipt.resetReceipts?.[topic]:receipt.resetId) !== resetId) throw Error("reset");
+    } else localRecords().filter(record=>!resetScope||record.identity.className===resetScope).forEach(record=>{
+      if(!topic){localStorage.removeItem(record.key);return;}
+      record.state.topics[topic-1]=createProgress().topics[topic-1];
+      record.state.wrongAnswers=record.state.wrongAnswers.filter(answer=>answer.topic!==topic);
+      record.state.streak=0;record.state.mistakes=0;
+      localStorage.setItem(record.key,JSON.stringify({identity:record.identity,state:record.state,pending:(record.pending||[]).filter(answer=>answer.topic!==topic),topicId:record.topicId}));
+    });
     $("reset-dialog").close();
-    showToast("數據已重置");
+    $("teacher-password").value='';
+    showToast(topic?`${TOPICS[topic]}已清除，其餘題型已保留`:"所有題型數據已清除");
     refreshData();
   } catch { showToast("未能重置，請檢查密碼和連線"); }
   finally { button.disabled=false; }
+}
+function updateResetScope(){
+ const selected=$("reset-topic").value,topic=Number(selected);
+ $("confirm-reset-button").disabled=selected==='';
+ $("reset-scope-label").textContent=`班別範圍：${resetScope||'全校（SG1A、SG1B）'}`;
+ $("reset-dialog-copy").textContent=selected===''?'請先選擇要清除的題型。':topic?`只清除「${TOPICS[topic]}」的級別、EXP、答題統計及錯題；其餘兩個題型不受影響。巨龍能量會按剩餘答對數重新計算。`:'這會清除所選班別的全部三個題型，並回復巨龍能量。';
 }
 function initDashboard() {
   const studentUrl = window.GEOMETRY_CONFIG.studentUrl || new URL("geometry-student.html",location.href).href;
@@ -518,11 +538,14 @@ function initDashboard() {
   $("download-data-button").addEventListener("click",()=>downloadCsv("幾何學_學生總體數據.csv",summaryRows(latestData.players)));
   $("download-report-button").addEventListener("click",downloadReport);
   $("reset-data-button").addEventListener("click",()=>{
+    resetScope=classScope();
+    $("reset-topic").value=topicScope()?String(topicScope()):'';
     $("teacher-password").value="";
     $("teacher-password-row").hidden=!API_URL;
-    $("reset-dialog-copy").textContent=`這會清除${classScope() || "全校"}的三個題型紀錄，並回復魔王能量。`;
+    updateResetScope();
     $("reset-dialog").showModal();
   });
+  $("reset-topic").addEventListener('change',updateResetScope);
   $("confirm-reset-button").addEventListener("click",resetDashboard);
   window.addEventListener("storage",()=>{ if (!API_URL) refreshData(); });
   document.addEventListener("visibilitychange",()=>{ if(!document.hidden) refreshData(); });
@@ -827,12 +850,15 @@ document.addEventListener("DOMContentLoaded",initDashboard);
     <form method="dialog">
       <span class="dialog-icon"><i data-lucide="triangle-alert"></i></span>
       <small>RESET DATA</small>
-      <h2>重置課堂數據？</h2>
+      <h2>按題型清除數據</h2>
+      <strong id="reset-scope-label"></strong>
+      <label for="reset-topic">清除題型</label>
+      <select id="reset-topic"><option value="">請選擇題型</option value="1">題型一 · 找出等長線段</option><option value="2">題型二 · 用字母命名角</option><option value="4">題型三 · 將角換算成度數</option><option value="0">全部三個題型</option></select>
       <p id="reset-dialog-copy">這會清除學生進度、作答紀錄並回復首領能量。</p>
       <label id="teacher-password-row" hidden>管理密碼 <input id="teacher-password" type="password" autocomplete="current-password"></label>
       <div class="dialog-actions">
         <button value="cancel" type="submit">取消</button>
-        <button id="confirm-reset-button" class="danger-confirm" value="default" type="button">確認重置</button>
+        <button id="confirm-reset-button" class="danger-confirm" value="default" type="button" disabled>確認清除</button>
       </div>
     </form>
   </dialog>

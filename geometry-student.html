@@ -2199,16 +2199,19 @@ async function sync() {
   $("sync-status").textContent = "同步中…";
   try {
     const batch = pending.slice(0,12);
-    if (batch.length) await api("save",{}, { player, epoch:state.epoch, answers:batch });
+    if (batch.length) await api("save",{}, { player, epoch:state.epoch, topicEpochs:state.topicEpochs||{}, answers:batch });
     const data = await api("player",{ className:player.className,id:player.id,ids:batch.map(answer => answer.id).join(",") });
     const acknowledgements = new Set(data.received);
+    const changedTopics=TOPIC_IDS.filter(id=>(state.topicEpochs?.[id]||':')!==(data.state.topicEpochs?.[id]||':'));
     if ((state.epoch || ":") !== data.state.epoch) pending = [];
-    else pending = pending.filter(answer => !acknowledgements.has(answer.id));
+    else pending = pending.filter(answer => !changedTopics.includes(answer.topic)&&!acknowledgements.has(answer.id));
     state = normalizeProgress(data.state);
     pending.forEach(answer => applyAttempt(state,answer));
     bossHp = Math.max(0,data.bossHp-HIT_DAMAGE*pending.filter(answer=>answer.isCorrect).length);
     saveLocal();
     updateProgressUI();
+    changedTopics.forEach(id=>{openQuestions.delete(id);questionNumbers[id]=0;});
+    if(changedTopics.includes(topicId))nextQuestion();
     wait = pending.length ? 1400 : 20000;
     $("sync-status").textContent = pending.length ? "同步中…" : "已同步至戰情室";
   } catch {

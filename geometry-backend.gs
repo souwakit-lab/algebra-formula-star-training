@@ -39,15 +39,26 @@ function geo26Identity_(p){
 }
 function geo26New_(epoch){return {epoch:epoch||':',expPerLevel:50,topics:Array.from({length:4},()=>({level:1,xp:0,total:0,correct:0,streak:0,mistakes:0})),streak:0,mistakes:0,wrongAnswers:[]};}
 function geo26Epoch_(sheets,className){const row=geo26Rows_(sheets.meta).find(r=>r[0]===className);return row?String(row[1]):':';}
+function geo26TopicVersions_(state,className,properties){
+ const props=properties||PropertiesService.getScriptProperties().getProperties();
+ state.topicEpochs=state.topicEpochs||{};
+ GEO26_TOPICS.forEach(topic=>{
+  const epoch=props['geo26:topic-epoch:'+className+':'+topic]||':';
+  if((state.topicEpochs[topic]||':')!==epoch){state.topics[topic-1]=geo26New_().topics[topic-1];state.streak=0;state.mistakes=0;}
+  state.topicEpochs[topic]=epoch;
+ });return state;
+}
+function geo26AnswerEpoch_(state,topic){const epoch=state.topicEpochs&&state.topicEpochs[topic]||':';return epoch===':'?state.epoch:state.epoch+'|'+epoch;}
+function geo26CurrentAnswer_(row,state,identity){return row[1]===identity.className&&Number(row[2])===identity.id&&String(row[0])===geo26AnswerEpoch_(state,Number(row[4]));}
 function geo26Read_(sheets,identity){
  const row=geo26Rows_(sheets.players).find(r=>r[0]===identity.className&&Number(r[1])===identity.id);
  const epoch=geo26Epoch_(sheets,identity.className);
- if(!row)return {identity,state:geo26New_(epoch)};
+ if(!row)return {identity,state:geo26TopicVersions_(geo26New_(epoch),identity.className)};
  const state=JSON.parse(row[3]);
  // A class reset makes all earlier player snapshots inactive, without deleting history.
  const active=state.classEpoch===epoch;
- const result=active?state:geo26New_(epoch);
- result.wrongAnswers=geo26Rows_(sheets.answers).filter(r=>String(r[0])===result.epoch&&r[1]===identity.className&&Number(r[2])===identity.id).map(r=>JSON.parse(r[5])).filter(a=>!a.isCorrect).slice(-300).reverse();
+ const result=geo26TopicVersions_(active?state:geo26New_(epoch),identity.className);
+ result.wrongAnswers=geo26Rows_(sheets.answers).filter(r=>geo26CurrentAnswer_(r,result,identity)).map(r=>JSON.parse(r[5])).filter(a=>!a.isCorrect).slice(-300).reverse();
  return {identity:{className:row[0],id:Number(row[1]),name:row[2]},state:result};
 }
 function geo26Store_(sheets,identity,state){
@@ -65,23 +76,25 @@ function geo26Boss_(sheets,scope){
  return Math.max(0,300000-45*geo26Records_(sheets,scope).reduce((n,r)=>n+geo26Summary_(r.identity,r.state).correct,0));
 }
 function geo26Records_(sheets,scope){
- const meta=geo26Rows_(sheets.meta),answers=geo26Rows_(sheets.answers);
+ const meta=geo26Rows_(sheets.meta),answers=geo26Rows_(sheets.answers),props=PropertiesService.getScriptProperties().getProperties();
  return geo26Rows_(sheets.players).filter(r=>(!scope||r[0]===scope)).map(row=>{
   const identity={className:row[0],id:Number(row[1]),name:row[2]},epoch=String((meta.find(r=>r[0]===identity.className)||[])[1]||':');
-  const saved=JSON.parse(row[3]),state=saved.classEpoch===epoch?saved:geo26New_(epoch);
-  state.wrongAnswers=answers.filter(r=>String(r[0])===state.epoch&&r[1]===identity.className&&Number(r[2])===identity.id).map(r=>JSON.parse(r[5])).filter(a=>!a.isCorrect).slice(-300).reverse();
+  const saved=JSON.parse(row[3]),state=geo26TopicVersions_(saved.classEpoch===epoch?saved:geo26New_(epoch),identity.className,props);
+  state.wrongAnswers=answers.filter(r=>geo26CurrentAnswer_(r,state,identity)).map(r=>JSON.parse(r[5])).filter(a=>!a.isCorrect).slice(-300).reverse();
   return {identity,state};
  }).filter(r=>geo26Summary_(r.identity,r.state).total>0);
 }
 function geo26Player_(params){
  const identity=geo26Identity_(params),sheets=geo26Sheets_(),record=geo26Read_(sheets,identity),ids=String(params.ids||'').split(',').filter(Boolean).slice(0,12);
- const received=geo26Rows_(sheets.answers).filter(r=>String(r[0])===record.state.epoch&&r[1]===identity.className&&Number(r[2])===identity.id&&ids.includes(String(r[3]))).map(r=>String(r[3]));
+ const received=geo26Rows_(sheets.answers).filter(r=>geo26CurrentAnswer_(r,record.state,identity)&&ids.includes(String(r[3]))).map(r=>String(r[3]));
+ (record.state.discardedIds||[]).forEach(id=>{if(ids.includes(id)&&!received.includes(id))received.push(id);});
  return {ok:true,state:record.state,received,bossHp:geo26Boss_(sheets,identity.className),bossMaxHp:300000};
 }
 function geo26Dashboard_(scope){
  geo26Scope_(scope);const sheets=geo26Sheets_(),records=geo26Records_(sheets,scope),players=records.map(r=>geo26Summary_(r.identity,r.state));
  const angleMistakes=records.flatMap(r=>r.state.wrongAnswers.filter(a=>a.topic===2).map(a=>Object.assign({},a,r.identity))).sort((a,b)=>String(b.timestamp).localeCompare(String(a.timestamp))).slice(0,100);
- return {ok:true,players,angleMistakes,bossHp:Math.max(0,300000-45*players.reduce((n,p)=>n+p.correct,0)),bossMaxHp:300000,resetId:PropertiesService.getScriptProperties().getProperty('geo26:reset:'+ (scope||'all'))||''};
+ const props=PropertiesService.getScriptProperties(),resetReceipts={};GEO26_TOPICS.forEach(topic=>resetReceipts[topic]=props.getProperty('geo26:reset:'+(scope||'all')+':topic:'+topic)||'');
+ return {ok:true,players,angleMistakes,bossHp:Math.max(0,300000-45*players.reduce((n,p)=>n+p.correct,0)),bossMaxHp:300000,resetId:props.getProperty('geo26:reset:'+ (scope||'all'))||'',resetReceipts,capabilities:{topicReset:true}};
 }
 function geo26Attempt_(raw){
  if(!raw||!GEO26_TOPICS.includes(raw.topic)||typeof raw.isCorrect!=='boolean'||!/^[-A-Za-z0-9_:]{1,100}$/.test(String(raw.id||'')))throw Error('Invalid attempt');
@@ -101,13 +114,22 @@ function geo26Save_(payload){
  const identity=geo26Identity_(payload.player||{}),sheets=geo26Sheets_(),record=geo26Read_(sheets,identity),state=record.state;
  if(String(payload.epoch||':')!==state.epoch)return {ok:true,stale:true};
  if(!Array.isArray(payload.answers)||payload.answers.length>12)throw Error('Invalid batch');
- const attempts=payload.answers.map(geo26Attempt_),rows=geo26Rows_(sheets.answers),seen=new Set(rows.filter(r=>String(r[0])===state.epoch&&r[1]===identity.className&&Number(r[2])===identity.id).map(r=>String(r[3])));
+ const discarded=new Set(state.discardedIds||[]);
+ const attempts=payload.answers.map(geo26Attempt_).filter(a=>{
+  const expected=state.topicEpochs[a.topic]||':';
+  let valid;
+  if(payload.topicEpochs)valid=String(payload.topicEpochs[a.topic]||':')===expected;
+  // Compatibility for already-open older clients: only accept work created
+  // after the topic reset, never a queued answer from before the reset.
+  else valid=expected===':'||Date.parse(a.timestamp)>=Number(expected.split(':')[0]);
+  if(!valid)discarded.add(a.id);return valid;
+ }),rows=geo26Rows_(sheets.answers),seen=new Set(rows.filter(r=>geo26CurrentAnswer_(r,state,identity)).map(r=>String(r[3])));
  // Snapshot + receipts are persisted together in the same player JSON, so a retry
  // after a partial journal write cannot award EXP twice.
  const applied=new Set(state.appliedIds||[]),fresh=[];
  attempts.forEach(a=>{if(!applied.has(a.id)&&!seen.has(a.id)){geo26Apply_(state,a);applied.add(a.id);}if(!seen.has(a.id)){fresh.push(a);seen.add(a.id);}});
- state.appliedIds=Array.from(applied).slice(-300);geo26Store_(sheets,identity,state);
- if(fresh.length)sheets.answers.getRange(sheets.answers.getLastRow()+1,1,fresh.length,7).setValues(fresh.map(a=>[state.epoch,identity.className,identity.id,a.id,a.topic,JSON.stringify(a),new Date()]));
+ state.appliedIds=Array.from(applied).slice(-300);state.discardedIds=Array.from(discarded).slice(-100);geo26Store_(sheets,identity,state);
+ if(fresh.length)sheets.answers.getRange(sheets.answers.getLastRow()+1,1,fresh.length,7).setValues(fresh.map(a=>[geo26AnswerEpoch_(state,a.topic),identity.className,identity.id,a.id,a.topic,JSON.stringify(a),new Date()]));
  SpreadsheetApp.flush();return {ok:true};
 }
 function geo26Password_(password){
@@ -122,9 +144,14 @@ function geo26Reset_(action,payload){
   if(record.state.epoch.endsWith(':'+id))return {ok:true};
   geo26Store_(sheets,record.identity,geo26New_(Date.now()+':'+id));
  }else{
-  const scope=geo26Scope_(String(payload.className||'')),props=PropertiesService.getScriptProperties(),key='geo26:reset:'+(scope||'all');
+  const topic=payload.topic===undefined?0:Number(payload.topic);
+  if(!Number.isInteger(topic)||(topic!==0&&!GEO26_TOPICS.includes(topic)))throw Error('Invalid topic');
+  const scope=geo26Scope_(String(payload.className||'')),props=PropertiesService.getScriptProperties(),key='geo26:reset:'+(scope||'all')+(topic?':topic:'+topic:'');
   if(props.getProperty(key)===id)return {ok:true};
-  (scope?[scope]:GEO26_CLASSES).forEach(c=>{const rows=geo26Rows_(sheets.meta),at=rows.findIndex(r=>r[0]===c);sheets.meta.getRange(at<0?sheets.meta.getLastRow()+1:at+2,1,1,3).setValues([[c,Date.now()+':'+id,id]]);});
+  (scope?[scope]:GEO26_CLASSES).forEach(c=>{
+   if(topic){props.setProperty('geo26:topic-epoch:'+c+':'+topic,Date.now()+':'+id);return;}
+   const rows=geo26Rows_(sheets.meta),at=rows.findIndex(r=>r[0]===c);sheets.meta.getRange(at<0?sheets.meta.getLastRow()+1:at+2,1,1,3).setValues([[c,Date.now()+':'+id,id]]);
+  });
   props.setProperty(key,id);
  }SpreadsheetApp.flush();return {ok:true};
 }
