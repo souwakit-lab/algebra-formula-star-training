@@ -8,7 +8,7 @@ async function main(){
  ctx.crypto={randomUUID:()=> 'receipt'};
  ctx.fetch=async(url,options)=>{calls.push(JSON.parse(options.body.get('data')));return {ok:true};};
  n('reset-topic').value='';vm.runInContext('updateResetScope()',ctx);assert.equal(n('confirm-reset-button').disabled,true);await vm.runInContext('resetDashboard()',ctx);assert.equal(calls.length,0);
- n('reset-topic').value='2';vm.runInContext('updateResetScope()',ctx);assert.equal(n('confirm-reset-button').disabled,false);assert.ok(n('reset-dialog-copy').textContent.includes('其餘兩個題型不受影響'));assert.equal(n('reset-scope-label').textContent,'班別範圍：SG1A');
+ n('reset-topic').value='2';vm.runInContext('updateResetScope()',ctx);assert.equal(n('confirm-reset-button').disabled,false);assert.ok(n('reset-dialog-copy').textContent.includes('其餘五個題型不受影響'));assert.equal(n('reset-scope-label').textContent,'班別範圍：SG1A');
  n('teacher-password').value='test-only';await vm.runInContext('resetDashboard()',ctx);assert.equal(calls.length,1);assert.equal(calls[0].topic,2);assert.equal(calls[0].className,'SG1A');assert.equal(n('teacher-password').value,'');
  vm.runInContext('remoteSnapshot=async()=>({})',ctx);await vm.runInContext('resetDashboard()',ctx);assert.equal(calls.length,1,'Unsupported backend must not receive a destructive request');
  console.log('PASS: explicit topic selection, class scope, password field, topic-specific request and receipt, old-backend fail-safe; no live reset performed.');

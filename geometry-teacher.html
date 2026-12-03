@@ -260,8 +260,8 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
   <!-- Service configuration embedded above. -->
   <script>
 // Keep the existing storage slot for angle conversion after removing angle classification.
-const TOPICS = { 1:"找出等長線段", 2:"用字母命名角", 4:"將角換算成度數" };
-const TOPIC_IDS = [1, 2, 4];
+const TOPICS = { 1:"找出等長線段", 2:"用字母命名角", 4:"將角換算成度數", 5:"角的加減", 6:"餘角與補角的證明", 7:"互餘互補求角" };
+const TOPIC_IDS = [1, 2, 4, 5, 6, 7];
 const topicProgress = (state,id) => state.topics[id-1];
 const STORAGE_PREFIX = "geometry-26:v1:";
 const BOSS_HP = 300000;
@@ -269,9 +269,11 @@ const HIT_DAMAGE = 45;
 const EXP_PER_LEVEL = 50;
 const LEGACY_EXP_PER_LEVEL = 100;
 function createProgress(epoch = "", expPerLevel = EXP_PER_LEVEL) {
-  return { epoch, expPerLevel, topics: Array.from({length:4},() => ({ level:1, xp:0, total:0, correct:0, streak:0, mistakes:0 })), streak:0, mistakes:0, wrongAnswers:[] };
+  return { epoch, expPerLevel, topics: Array.from({length:7},() => ({ level:1, xp:0, total:0, correct:0, streak:0, mistakes:0 })), streak:0, mistakes:0, wrongAnswers:[] };
 }
 function normalizeProgress(state) {
+  while (state.topics.length < 7) state.topics.push(createProgress().topics[0]);
+  state.wrongAnswers = state.wrongAnswers || [];
   if (state.topics[2].total) {
     state.topics[2] = createProgress().topics[2];
     state.streak = 0;
@@ -295,7 +297,8 @@ function applyAttempt(state, answer) {
   const correct = answer.isCorrect;
   const previousLevel = topic.level;
   const before = topic.xp;
-  topic.xp = Math.max(0, before + (correct ? 10 : -10));
+  const reward = correct ? (answer.topic >= 5 ? Math.max(4,10-2*Math.max(0,Math.floor(Number(answer.errors)||0))) : 10) : 0;
+  topic.xp = Math.max(0, before + reward);
   if (topic.xp >= state.expPerLevel) { topic.xp -= state.expPerLevel; topic.level += 1; }
   topic.total += 1;
   topic.correct += Number(correct);
@@ -304,7 +307,7 @@ function applyAttempt(state, answer) {
   state.streak = correct ? state.streak + 1 : 0;
   state.mistakes = correct ? 0 : state.mistakes + 1;
   if (!correct) state.wrongAnswers = [answer, ...state.wrongAnswers].slice(0, 300);
-  return { leveledUp: topic.level > previousLevel, xpChange: correct ? 10 : topic.xp - before };
+  return { leveledUp: topic.level > previousLevel, xpChange: reward };
 }
 function summarize(identity, state) {
   const activeTopics = TOPIC_IDS.map(id=>topicProgress(state,id));
@@ -338,7 +341,7 @@ function localRecords() {
   try {
     return Object.keys(localStorage).filter(key => key.startsWith(STORAGE_PREFIX)).map(key => {
       try { return { key, ...JSON.parse(localStorage.getItem(key)) }; } catch { return null; }
-    }).filter(record => record?.identity && record.state?.topics?.length === 4).map(record=>({...record,state:normalizeProgress(record.state)}));
+    }).filter(record => record?.identity && record.state?.topics?.length >= 4).map(record=>({...record,state:normalizeProgress(record.state)}));
   } catch { return []; }
 }
 
@@ -521,7 +524,7 @@ function updateResetScope(){
  const selected=$("reset-topic").value,topic=Number(selected);
  $("confirm-reset-button").disabled=selected==='';
  $("reset-scope-label").textContent=`班別範圍：${resetScope||'全校（SG1A、SG1B）'}`;
- $("reset-dialog-copy").textContent=selected===''?'請先選擇要清除的題型。':topic?`只清除「${TOPICS[topic]}」的級別、EXP、答題統計及錯題；其餘兩個題型不受影響。巨龍能量會按剩餘答對數重新計算。`:'這會清除所選班別的全部三個題型，並回復巨龍能量。';
+ $("reset-dialog-copy").textContent=selected===''?'請先選擇要清除的題型。':topic?`只清除「${TOPICS[topic]}」的級別、EXP、答題統計及錯題；其餘五個題型不受影響。巨龍能量會按剩餘答對數重新計算。`:'這會清除所選班別的全部六個題型，並回復巨龍能量。';
 }
 function initDashboard() {
   const studentUrl = window.GEOMETRY_CONFIG.studentUrl || new URL("geometry-student.html",location.href).href;
@@ -758,6 +761,7 @@ document.addEventListener("DOMContentLoaded",initDashboard);
 })();
 
 </script>
+<link rel="stylesheet" href="geometry-lessons.css?v=20261204a">
 </head>
 <body>
   <main class="dashboard-shell">
@@ -773,7 +777,7 @@ document.addEventListener("DOMContentLoaded",initDashboard);
             <option>SG1A</option><option>SG1B</option>
           </select>
         </label>
-        <label>排行榜題型<select id="topic-filter"><option value="0">全部題型</option><option value="1">題型一 · 找出等長線段</option><option value="2">題型二 · 用字母命名角</option><option value="4">題型三 · 將角換算成度數</option></select></label>
+        <label>排行榜題型<select id="topic-filter"><option value="0">全部題型</option><option value="1">題型一 · 找出等長線段</option><option value="2">題型二 · 用字母命名角</option><option value="4">題型三 · 將角換算成度數</option><option value="5">題型四 · 角的加減</option><option value="6">題型五 · 餘角與補角的證明</option><option value="7">題型六 · 互餘互補求角</option></select></label>
         <button id="angle-mistakes-button" type="button" title="查看角的命名錯題">命名錯題</button>
         <button id="download-data-button" type="button" title="下載學生總體數據" aria-label="下載學生總體數據"><i data-lucide="download"></i></button>
         <button id="download-report-button" type="button" title="下載統計報表" aria-label="下載統計報表"><i data-lucide="file-down"></i></button>
@@ -805,6 +809,9 @@ document.addEventListener("DOMContentLoaded",initDashboard);
           <div class="tier-row"><span class="tier-dot level-one"></span><b>題型一 · 找出等長線段</b><div><i id="tier-1-bar"></i></div><strong id="tier-1-count">0</strong><small id="tier-1-stats">0 題 · 對 0 · 錯 0 · --</small><small class="topic-progress-summary" id="tier-1-progress">最高級別 -- · 累積 0 EXP · 平均 --</small></div>
           <div class="tier-row"><span class="tier-dot level-two"></span><b>題型二 · 用字母命名角</b><div><i id="tier-2-bar"></i></div><strong id="tier-2-count">0</strong><small id="tier-2-stats">0 題 · 對 0 · 錯 0 · --</small><small class="topic-progress-summary" id="tier-2-progress">最高級別 -- · 累積 0 EXP · 平均 --</small></div>
           <div class="tier-row"><span class="tier-dot level-four"></span><b>題型三 · 將角換算成度數</b><div><i id="tier-4-bar"></i></div><strong id="tier-4-count">0</strong><small id="tier-4-stats">0 題 · 對 0 · 錯 0 · --</small><small class="topic-progress-summary" id="tier-4-progress">最高級別 -- · 累積 0 EXP · 平均 --</small></div>
+<div class="tier-row"><span class="tier-dot level-four"></span><b>題型四 · 角的加減</b><div><i id="tier-5-bar"></i></div><strong id="tier-5-count">0</strong><small id="tier-5-stats">0 題 · 對 0 · 錯 0 · --</small><small class="topic-progress-summary" id="tier-5-progress">最高級別 -- · 累積 0 EXP · 平均 --</small></div>
+<div class="tier-row"><span class="tier-dot level-four"></span><b>題型五 · 餘角與補角的證明</b><div><i id="tier-6-bar"></i></div><strong id="tier-6-count">0</strong><small id="tier-6-stats">0 題 · 對 0 · 錯 0 · --</small><small class="topic-progress-summary" id="tier-6-progress">最高級別 -- · 累積 0 EXP · 平均 --</small></div>
+<div class="tier-row"><span class="tier-dot level-four"></span><b>題型六 · 互餘互補求角</b><div><i id="tier-7-bar"></i></div><strong id="tier-7-count">0</strong><small id="tier-7-stats">0 題 · 對 0 · 錯 0 · --</small><small class="topic-progress-summary" id="tier-7-progress">最高級別 -- · 累積 0 EXP · 平均 --</small></div>
         </section>
         <section class="join-panel dark-panel">
           <div class="panel-heading"><strong>掃碼加入討伐</strong><i data-lucide="scan-line"></i></div>
@@ -853,7 +860,7 @@ document.addEventListener("DOMContentLoaded",initDashboard);
       <h2>按題型清除數據</h2>
       <strong id="reset-scope-label"></strong>
       <label for="reset-topic">清除題型</label>
-      <select id="reset-topic"><option value="">請選擇題型</option value="1">題型一 · 找出等長線段</option><option value="2">題型二 · 用字母命名角</option><option value="4">題型三 · 將角換算成度數</option><option value="0">全部三個題型</option></select>
+      <select id="reset-topic"><option value="">請選擇題型</option value="1">題型一 · 找出等長線段</option><option value="2">題型二 · 用字母命名角</option><option value="4">題型三 · 將角換算成度數</option><option value="5">題型四 · 角的加減</option><option value="6">題型五 · 餘角與補角的證明</option><option value="7">題型六 · 互餘互補求角</option><option value="0">全部六個題型</option></select>
       <p id="reset-dialog-copy">這會清除學生進度、作答紀錄並回復首領能量。</p>
       <label id="teacher-password-row" hidden>管理密碼 <input id="teacher-password" type="password" autocomplete="current-password"></label>
       <div class="dialog-actions">

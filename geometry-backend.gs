@@ -2,7 +2,7 @@
 // Existing routes, sheets, passwords and game state are not modified.
 const GEO26_SHEETS = {players:'幾何26_學生進度',answers:'幾何26_作答紀錄',meta:'幾何26_班級狀態'};
 const GEO26_CLASSES = ['SG1A','SG1B'];
-const GEO26_TOPICS = [1,2,4];
+const GEO26_TOPICS = [1,2,4,5,6,7];
 const GEO26_PASSWORD_HASH = '0b3116c18e089621c175bdceb30ff91fed2a21e96fd899109dacdbf002397936';
 function geo26Json_(data){return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON);}
 function geo26Get_(e){
@@ -37,9 +37,10 @@ function geo26Identity_(p){
  if(!className||!Number.isInteger(id)||id<1||id>34||(className==='SG1B'&&id===29))throw Error('Invalid student');
  return {className,id,name:String(p.name||'').slice(0,40)};
 }
-function geo26New_(epoch){return {epoch:epoch||':',expPerLevel:50,topics:Array.from({length:4},()=>({level:1,xp:0,total:0,correct:0,streak:0,mistakes:0})),streak:0,mistakes:0,wrongAnswers:[]};}
+function geo26New_(epoch){return {epoch:epoch||':',expPerLevel:50,topics:Array.from({length:7},()=>({level:1,xp:0,total:0,correct:0,streak:0,mistakes:0})),streak:0,mistakes:0,wrongAnswers:[]};}
 function geo26Epoch_(sheets,className){const row=geo26Rows_(sheets.meta).find(r=>r[0]===className);return row?String(row[1]):':';}
 function geo26TopicVersions_(state,className,properties){
+ while(state.topics.length<7)state.topics.push(geo26New_().topics[0]);
  const props=properties||PropertiesService.getScriptProperties().getProperties();
  state.topicEpochs=state.topicEpochs||{};
  GEO26_TOPICS.forEach(topic=>{
@@ -94,18 +95,19 @@ function geo26Dashboard_(scope){
  geo26Scope_(scope);const sheets=geo26Sheets_(),records=geo26Records_(sheets,scope),players=records.map(r=>geo26Summary_(r.identity,r.state));
  const angleMistakes=records.flatMap(r=>r.state.wrongAnswers.filter(a=>a.topic===2).map(a=>Object.assign({},a,r.identity))).sort((a,b)=>String(b.timestamp).localeCompare(String(a.timestamp))).slice(0,100);
  const props=PropertiesService.getScriptProperties(),resetReceipts={};GEO26_TOPICS.forEach(topic=>resetReceipts[topic]=props.getProperty('geo26:reset:'+(scope||'all')+':topic:'+topic)||'');
- return {ok:true,players,angleMistakes,bossHp:Math.max(0,300000-45*players.reduce((n,p)=>n+p.correct,0)),bossMaxHp:300000,resetId:props.getProperty('geo26:reset:'+ (scope||'all'))||'',resetReceipts,capabilities:{topicReset:true}};
+ return {ok:true,players,angleMistakes,bossHp:Math.max(0,300000-45*players.reduce((n,p)=>n+p.correct,0)),bossMaxHp:300000,resetId:props.getProperty('geo26:reset:'+ (scope||'all'))||'',resetReceipts,capabilities:{topicReset:true,stepLessons:true}};
 }
 function geo26Attempt_(raw){
  if(!raw||!GEO26_TOPICS.includes(raw.topic)||typeof raw.isCorrect!=='boolean'||!/^[-A-Za-z0-9_:]{1,100}$/.test(String(raw.id||'')))throw Error('Invalid attempt');
  const text=(v,max)=>String(v||'').slice(0,max);
  const figure=text(raw.figure,12000);
  const safeFigure=!/<\s*(?:script|foreignObject|iframe|image|use|a)\b|\bon\w+\s*=|(?:href|src)\s*=|javascript:/i.test(figure)?figure:'';
- return {id:String(raw.id),topic:raw.topic,isCorrect:raw.isCorrect,timestamp:text(raw.timestamp,40)||new Date().toISOString(),question:text(raw.question,1200),figure:safeFigure,studentAnswer:text(raw.studentAnswer,160),correctAnswer:text(raw.correctAnswer,160),diagnosis:text(raw.diagnosis,160)};
+ return {id:String(raw.id),topic:raw.topic,isCorrect:raw.isCorrect,timestamp:text(raw.timestamp,40)||new Date().toISOString(),question:text(raw.question,1200),figure:safeFigure,studentAnswer:text(raw.studentAnswer,400),correctAnswer:text(raw.correctAnswer,400),diagnosis:text(raw.diagnosis,160),questionId:text(raw.questionId,80),eventType:raw.eventType==='complete'?'complete':'step-error',errors:Math.max(0,Math.min(10000,Math.floor(Number(raw.errors)||0))),step:Math.max(1,Math.min(12,Math.floor(Number(raw.step)||1))),process:text(raw.process,3000)};
 }
 function geo26Apply_(state,a){
  const t=state.topics[a.topic-1],correct=a.isCorrect;
- t.xp=Math.max(0,t.xp+(correct?10:-10));if(t.xp>=50){t.xp-=50;t.level++;}
+ const reward=correct?(a.topic>=5?Math.max(4,10-2*Math.max(0,Math.floor(Number(a.errors)||0))):10):0;
+ t.xp=Math.max(0,t.xp+reward);if(t.xp>=50){t.xp-=50;t.level++;}
  t.total++;t.correct+=Number(correct);t.streak=correct?t.streak+1:0;t.mistakes=correct?0:t.mistakes+1;
  state.streak=correct?state.streak+1:0;state.mistakes=correct?0:state.mistakes+1;
  if(!correct)state.wrongAnswers=[a,...state.wrongAnswers].slice(0,300);
