@@ -1852,7 +1852,7 @@ function newQuestionNumbers() { return Object.fromEntries(TOPIC_IDS.map(id=>[id,
 const storageKey = () => `${STORAGE_PREFIX}${player.className}:${player.id}`;
 const rankNames = ["初級魔法學徒","星紋術士","星海導師","極光賢者","星穹大法皇"];
 const avatar = level => window.EQUATION_BUNDLE_ASSETS[`hero-lv${Math.min(level,5)}.webp`];
-const topicHints = { 1:"找出另一條等長線段。",2:"找出弧線兩端所在的邊，頂點字母放中間。",4:"先寫倍數，再填基本角度和結果。",5:"辨認組成所求角的部分，逐步列式計算。",6:"先核對兩角總和，再用定義完成證明。Lv.4 起須先求角。",7:"根據互餘或互補的條件，列式、代入及求角。" };
+const topicHints = { 1:"找出另一條等長線段。",2:"找出弧線兩端所在的邊，頂點字母放中間。",4:"先寫倍數，再填基本角度和結果。",5:"辨認組成所求角的部分，逐步列式計算。",6:"利用兩角的總和及定義完成證明。",7:"根據互餘或互補的條件，列式、代入及求角。" };
 const inputHints = { 2:"以 ∠ 和英文字母命名圖中的角。",4:"先填倍數，再輸入兩個度數（包括 °）。" };
 
 function populateLogin() {
@@ -2344,8 +2344,8 @@ async function resetProgress() {
 
 </script>
 <link rel="stylesheet" href="geometry-lessons.css?v=20261204b">
-<script defer src="geometry-lessons.js?v=20261204a"></script>
-<script defer src="geometry-step-ui.js?v=20261204a"></script>
+<script defer src="geometry-lessons.js?v=20261204c"></script>
+<script defer src="geometry-step-ui.js?v=20261204c"></script>
 </head>
 <body>
   <section id="login-screen" class="login-screen">

@@ -1,7 +1,7 @@
 /* Pure generators and step checking. Topic slot 3 stays reserved for old data. */
 (function(root){
  'use strict';
- const reasons=['已知','角的相加','角的相減','餘角定義','補角定義','等量代換','計算'];
+ const reasons=['已知','餘角定義','補角定義','等量代換','計算'];
  const field=(kind,label)=>({kind,label,options:kind==='reason'?reasons:kind==='operator'?['＋','－']:kind==='relation'?['互餘','互補']:null});
  const A=()=>field('angle','角的名稱'),N=()=>field('number','角度'),O=()=>field('operator','加減符號'),R=()=>field('reason','理由'),C=()=>field('relation','角的關係');
  const step=(label,...parts)=>({label,parts});
@@ -32,7 +32,7 @@
   let wedges=[],marks=[],work=[],paths=[[]],instruction='',answer='';
   const append=(s,variants)=>{work.push(s);paths=paths.flatMap(p=>variants.map(v=>[...p,v]));};
   const calc=(target,left,right,a,b,operator)=>{
-   append(step('寫出角的加減關係',target,' = ',A(),' ',O(),' ',A(),'　理由：',R()),operator==='＋'?[[left,operator,right,'角的相加'],[right,operator,left,'角的相加']]:[[left,operator,right,'角的相減']]);
+   append(step('寫出角的加減關係',target,' = ',A(),' ',O(),' ',A()),operator==='＋'?[[left,operator,right],[right,operator,left]]:[[left,operator,right]]);
    // Keep numerical order consistent with the names chosen in the previous step.
    work.push(step('代入角度並計算',target,' = ',N(),' ',O(),' ',N(),' = ',N(),'°　理由：',R()));
    paths=paths.map(p=>{const prior=p[p.length-1],swapped=norm(prior[0],'angle')!==norm(left,'angle');return [...p,[String(swapped?b:a),operator,String(swapped?a:b),String(operator==='＋'?a+b:a-b),'計算']];});
@@ -42,7 +42,7 @@
   if(topic===5){
    const op=level===1?'＋':level===2?'－':rng()<.5?'＋':'－';
    const a=int(18,52),b=int(20,55),c=int(15,40);wedges=[a,b,c];
-   if(level>=4){marks=[[0,1,a],[1,3,b+c],[2,3,c]];instruction=`參考附圖，先求 ${angle(1,2)}，再求 ${angle(0,2)}。`;calc(angle(1,2),angle(1,3),angle(2,3),b+c,c,'－');calc(angle(0,2),angle(0,1),angle(1,2),a,b,'＋');answer=`${angle(1,2)} = ${b}°；${angle(0,2)} = ${a+b}°`;}
+   if(level>=4){marks=[[0,1,a],[1,3,b+c],[2,3,c]];instruction=`參考附圖，求 ${angle(1,2)} 和 ${angle(0,2)}。`;calc(angle(1,2),angle(1,3),angle(2,3),b+c,c,'－');calc(angle(0,2),angle(0,1),angle(1,2),a,b,'＋');answer=`${angle(1,2)} = ${b}°；${angle(0,2)} = ${a+b}°`;}
    else if(op==='＋'){marks=[[0,1,a],[1,2,b]];instruction=`參考附圖，求 ${angle(0,2)}。`;calc(angle(0,2),angle(0,1),angle(1,2),a,b,op);answer=`${angle(0,2)} = ${a+b}°`;}
    else{marks=[[0,2,a+b],[1,2,b]];instruction=`參考附圖，求 ${angle(0,1)}。`;calc(angle(0,1),angle(0,2),angle(1,2),a+b,b,op);answer=`${angle(0,1)} = ${a}°`;}
   }else if(topic===6){
@@ -54,7 +54,7 @@
    }else{
     const p=int(12,Math.min(45,target-35)),q=int(12,Math.min(45,target-p-12)),other=target-p-q;
     wedges=[p,q,int(12,30),other];marks=[[0,1,p],[1,2,q],[3,4,other]];
-    instruction=`先求 ${angle(0,2)}，再寫出包含此角的一對${target===90?'餘':'補'}角，並完成證明。`;
+    instruction=`參考附圖，寫出一對${target===90?'餘':'補'}角的名稱，並完成證明。`;
     calc(angle(0,2),angle(0,1),angle(1,2),p,q,'＋');pairs=[[angle(0,2),angle(3,4),p+q,other]];
    }
    const before=paths;
