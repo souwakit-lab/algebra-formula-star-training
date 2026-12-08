@@ -17,11 +17,12 @@
  function check(q,index,values,history=[]){
   const fs=fields(q.work[index]);
   if(values.length!==fs.length||fs.some((_,i)=>!String(values[i]||'').trim()))return {complete:false,correct:false,invalid:[]};
-  const matches=(row,vs,i)=>row.length===vs.length&&row.every((v,k)=>norm(v,fields(q.work[i])[k].kind)===norm(vs[k],fields(q.work[i])[k].kind));
+  const equal=(expected,actual,i,k)=>{const kind=fields(q.work[i])[k].kind;return norm(expected,kind)===norm(actual,kind)||(q.topic!==7&&kind==='reason'&&['等量代換','計算'].includes(expected)&&['等量代換','計算'].includes(actual));};
+  const matches=(row,vs,i)=>row.length===vs.length&&row.every((v,k)=>equal(v,vs[k],i,k));
   const paths=q.paths.filter(p=>history.every((h,i)=>matches(p[i],h,i)));
   const candidates=paths.map(p=>p[index]);
   const correct=candidates.some(row=>matches(row,values,index));
-  const invalid=candidates.map(row=>row.flatMap((v,k)=>norm(v,fs[k].kind)===norm(values[k],fs[k].kind)?[]:[k])).sort((a,b)=>a.length-b.length)[0]||fs.map((_,i)=>i);
+  const invalid=candidates.map(row=>row.flatMap((v,k)=>equal(v,values[k],index,k)?[]:[k])).sort((a,b)=>a.length-b.length)[0]||fs.map((_,i)=>i);
   return {complete:true,correct,invalid:correct?[]:invalid};
  }
  function generate(topic,level=1,rng=Math.random){
@@ -70,7 +71,7 @@
    const u=angle(0,1),k=advanced?angle(2,4):angle(2,3);
    marks=advanced?[[2,3,p],[3,4,q]]:[[2,3,known]];
    instruction=`已知 ${u} 和 ${k} ${relation}，求 ${u}。`;
-   append(step('寫出已知條件',A(),' 和 ',A(),' ',C(),'（已知）'),[[u,k,relation],[k,u,relation]]);
+   append(step('寫出已知條件',A(),' 和 ',A(),' ',C(),'　理由：',R()),[[u,k,relation,'已知'],[k,u,relation,'已知']]);
    append(step('運用餘角或補角定義',u,' ',O(),' ',k,' = ',N(),'°　理由：',R()),[['＋',String(target),definition]]);
    if(advanced)calc(k,angle(2,3),angle(3,4),p,q,'＋');
    append(step('將已知角度代入',u,' ',O(),' ',N(),'° = ',N(),'°　理由：',R()),[['＋',String(known),String(target),'等量代換']]);

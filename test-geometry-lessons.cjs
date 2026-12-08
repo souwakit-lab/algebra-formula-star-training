@@ -7,19 +7,22 @@ for(const topic of [5,6,7])for(let level=1;level<=6;level++)for(let sample=0;sam
  assert.ok(!/先求|再求|再寫出/.test(q.instruction));
  assert.ok(q.work.every(s=>['∵','∴'].includes(s.prefix)));assert.ok(q.steps.every(s=>/^[∵∴] /.test(s)));
  q.labelLayout.rays.forEach(end=>assert.ok(distanceToSegment(q.labelLayout.vertex,q.labelLayout.center,end)>16,'vertex glyph clearance'));
- if(topic===7){assert.equal(q.work.length,level<4?4:6);assert.equal(q.work[0].label,'寫出已知條件');assert.deepEqual(G.fields(q.work[0]).map(f=>f.kind),['angle','angle','relation']);assert.equal(q.work[0].prefix,'∵');assert.equal(q.paths.length>=2,true);}
+ if(topic===7){assert.equal(q.work.length,level<4?4:6);assert.equal(q.work[0].label,'寫出已知條件');assert.deepEqual(G.fields(q.work[0]).map(f=>f.kind),['angle','angle','relation','reason']);assert.equal(q.work[0].prefix,'∵');assert.equal(q.paths.length>=2,true);const given=[...q.paths[0][0]];given[3]='計算';assert.equal(G.check(q,0,given).correct,false);given[3]='';assert.equal(G.check(q,0,given).complete,false);}
  q.work.forEach(s=>{if(s.label==='寫出角的加減關係')assert.ok(G.fields(s).every(f=>f.kind!=='reason'));});
  for(const path of q.paths){const history=[];path.forEach((values,i)=>{
   assert.equal(G.check(q,i,values,history).correct,true);const reversed=values.map((v,k)=>G.fields(q.work[i])[k].kind==='angle'?'∠'+v.slice(1).split('').reverse().join(''):v);
   assert.equal(G.check(q,i,reversed,history).correct,true);assert.equal(G.check(q,i,[],history).complete,false);
   const degrees=values.map((v,k)=>G.fields(q.work[i])[k].kind==='number'?v+'°':v);assert.equal(G.check(q,i,degrees,history).correct,true);
-  const wrong=[...values];wrong[0]='錯';assert.equal(G.check(q,i,wrong,history).correct,false);history.push(values);
+  const alternate=values.map((v,k)=>G.fields(q.work[i])[k].kind==='reason'&&['等量代換','計算'].includes(v)?(v==='計算'?'等量代換':'計算'):v);
+  const changed=alternate.some((v,k)=>v!==values[k]);assert.equal(G.check(q,i,alternate,history).correct,!changed||topic!==7);
+  const wrong=[...values];wrong[0]='錯';assert.equal(G.check(q,i,wrong,history).correct,false);history.push(topic===7?values:alternate);
  });}
  if(topic===6)assert.equal(q.work.length,level<4?2:4);count++;
 }
 assert.deepEqual([0,1,2,3,4,100].map(G.reward),[10,8,6,4,4,4]);
 assert.ok(!G.reasons.includes('角的相加'));assert.ok(!G.reasons.includes('角的相減'));
 assert.ok(fs.readFileSync('geometry-step-ui.js','utf8').includes("'∠','°'"));
+assert.ok(!fs.readFileSync('geometry-step-ui.js','utf8').includes("'✓ '"));
 const script=[...fs.readFileSync('geometry-student.html','utf8').matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].find(m=>m[1].includes('const TOPICS'))[1];
 const ctx=vm.createContext({console,Date,window:{GEOMETRY_CONFIG:{apiUrl:''},addEventListener(){}},document:{addEventListener(){}}});vm.runInContext(script,ctx);
 vm.runInContext(`state=createProgress();state.topics.length=4;state.topics[0].xp=30;normalizeProgress(state);`,ctx);

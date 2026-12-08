@@ -43,7 +43,7 @@
   const header=document.createElement('div');header.className='step-status';header.innerHTML='<strong></strong><span></span>';
   header.firstChild.textContent=`${r.completed?'本題完成':'第 '+(r.index+1)+' / '+question.work.length+' 步'}`;
   header.lastChild.textContent=`本題${r.completed?'獲得':'可得'} ${GeometryLessons.reward(r.errors)} EXP`;box.append(header);
-  r.history.forEach((values,i)=>{const row=document.createElement('p');row.className='step-done';row.textContent='✓ '+format(question.work[i],values);box.append(row);});
+  r.history.forEach((values,i)=>{const row=document.createElement('p');row.className='step-done';row.textContent=format(question.work[i],values);box.append(row);});
   if(r.completed){
    const note=document.createElement('p');note.className='step-success';note.textContent=`完成全部步驟！＋${GeometryLessons.reward(r.errors)} EXP`;
    const next=document.createElement('button');next.type='button';next.className='next-question-button';next.textContent='下一題';next.onclick=nextQuestion;box.append(note,next);return;
