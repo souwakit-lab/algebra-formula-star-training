@@ -1827,10 +1827,10 @@ function generateQuestion(topic, recent) {
   return item;
 }
 function completeConversion(entries) {
-  return /^\d+(?:\/\d+)?$/.test(entries[0]) && entries.slice(1).every(value => /^\d+°$/.test(value));
+  return /^\d+(?:\/\d+)?$/.test(entries[0]) && entries.slice(1).every(value => /^\d+°?$/.test(value));
 }
 function correctConversion(entries, [num, den, base, result]) {
-  if (!completeConversion(entries)) return false;
+  if (!completeConversion(entries) || !entries.slice(1).every(value => /^\d+°$/.test(value))) return false;
   const [numerator, denominator = 1] = entries[0].split("/").map(Number);
   return denominator > 0 && numerator * den === denominator * num &&
     Number(entries[1].slice(0,-1)) === base && Number(entries[2].slice(0,-1)) === result;
@@ -2045,6 +2045,7 @@ function submitAnswer() {
     correctAnswer:question.answer, isCorrect:correct
   };
   if (!correct && topicId === 2) answer.diagnosis = angleDiagnosis(answer.studentAnswer,question.answer);
+  if (!correct && topicId === 4 && entries.slice(1).some(value=>!value.includes('°'))) answer.diagnosis = '缺少 ° 符號，請在角度格內補上。';
   locked = true;
   const castLevel = currentTopic().level;
   const result = applyAttempt(state,answer);
@@ -2350,9 +2351,9 @@ async function resetProgress() {
 }
 
 </script>
-<link rel="stylesheet" href="geometry-lessons.css?v=20261208a">
-<script defer src="geometry-lessons.js?v=20261208b"></script>
-<script defer src="geometry-step-ui.js?v=20261208b"></script>
+<link rel="stylesheet" href="geometry-lessons.css?v=20261208c">
+<script defer src="geometry-lessons.js?v=20261208c"></script>
+<script defer src="geometry-step-ui.js?v=20261208c"></script>
 </head>
 <body>
   <section id="login-screen" class="login-screen">

@@ -29,7 +29,7 @@
   if(!isStep()||run().completed)return;
   const r=run(),checked=GeometryLessons.check(question,r.index,r.values,r.history);
   if(!checked.complete){r.message='請先填妥這一步的所有空格。';renderStep();return;}
-  if(!checked.correct){r.errors++;r.invalid=checked.invalid;r.message=`這一步尚未正確，請檢查紅框。已有 EXP 不變；完成本題可得 ${GeometryLessons.reward(r.errors)} EXP。`;record(false);renderStep();return;}
+  if(!checked.correct){r.errors++;r.invalid=checked.invalid;r.message=`${checked.message||'這一步尚未正確，請檢查紅框。'} 已有 EXP 不變；完成本題可得 ${GeometryLessons.reward(r.errors)} EXP。`;record(false);renderStep();return;}
   r.history.push([...r.values]);r.invalid=[];r.message='';
   if(r.index+1===question.work.length){r.completed=true;locked=true;record(true);}
   else{r.index++;r.values=[];focusField=0;}
@@ -55,7 +55,7 @@
    if(typeof part==='string'){const span=document.createElement('span');span.dataset.stepLiteral=part;span.textContent=part.startsWith('°')&&row.lastChild?.value?.endsWith('°')?part.slice(1):part;row.append(span);return;}
    const index=k++;let control;
    if(part.options){control=document.createElement('select');const empty=new Option('請選擇','');control.append(empty,...part.options.map(value=>new Option(value,value)));}
-   else{control=document.createElement('input');control.type='text';control.autocomplete='off';control.spellcheck=false;control.inputMode=part.kind==='number'?'numeric':'text';control.maxLength=part.kind==='angle'?4:4;control.placeholder=part.kind==='angle'?'∠ABC':'角度';control.onfocus=()=>{focusField=index;};}
+   else{control=document.createElement('input');control.type='text';control.autocomplete='off';control.spellcheck=false;control.inputMode=part.kind==='number'?'numeric':'text';control.maxLength=part.kind==='angle'?4:4;control.placeholder=part.kind==='angle'?'∠ABC':'數值°';control.onfocus=()=>{focusField=index;};}
    control.value=r.values[index]||'';control.className='step-blank '+part.kind+(r.invalid.includes(index)?' step-invalid':'');control.setAttribute('aria-label',`${part.label} ${index+1}`);
    if(r.invalid.includes(index))control.setAttribute('aria-invalid','true');
    const change=()=>{if(part.kind==='angle')control.value=control.value.toUpperCase();r.values[index]=control.value;const suffix=control.nextElementSibling,literal=suffix?.dataset.stepLiteral;if(literal?.startsWith('°'))suffix.textContent=control.value.endsWith('°')?literal.slice(1):literal;button.disabled=!GeometryLessons.fields(s).every((_,i)=>String(r.values[i]||'').trim());};

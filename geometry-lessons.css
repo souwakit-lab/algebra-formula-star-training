@@ -10,6 +10,7 @@
 .step-equation{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:7px;font-size:19px}
 .step-blank{background:#142236;color:#fff;border:1px solid #6c879e;border-radius:6px;height:44px;font-size:18px;text-align:center;padding:5px 7px;box-sizing:border-box;min-width:0}
 .step-blank.angle{width:92px;font-family:Georgia,serif;font-style:italic}.step-blank.number{width:68px}.step-blank.operator{width:93px}.step-blank.reason{width:154px}.step-blank.relation{width:114px}
+.step-blank::placeholder{color:#8793a3;opacity:1}
 .step-blank:focus{outline:2px solid #66cfed;outline-offset:2px}.step-blank.step-invalid{border-color:#ff887c;background:#3a222a}
 .step-message{font-size:15px;color:#c1d4e7;min-height:26px;margin:12px 0 8px}.step-done{font-size:clamp(20px,2vw,24px);line-height:1.8;font-weight:600;color:#c4f5df;border-left:2px solid #4ebda2;padding-left:12px;margin:12px 0;overflow-wrap:anywhere}.step-logic{font-size:1.3em;color:#ffe28b;line-height:1.2}
 .step-success{color:#89edbc;font-weight:700}.step-verify{width:100%;min-height:44px;border:0;border-radius:7px;background:#ebc86c;color:#172437;font-size:18px;font-weight:700;cursor:pointer}.step-verify:disabled{opacity:.4;cursor:default}

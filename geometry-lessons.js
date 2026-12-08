@@ -13,10 +13,12 @@
   return s.replace('+','＋').replace(/[-−]/g,'－');
  };
  const fields=s=>s.parts.filter(p=>typeof p!=='string');
- function formatStep(s,values){let i=0;return (s.prefix||'∴')+' '+s.parts.map(p=>{if(typeof p==='string')return p;const v=String(values[i++]||'');return p.kind==='angle'&&v&&!v.startsWith('∠')?'∠'+v:v;}).join('').replace(/°°/g,'°');}
+ function formatStep(s,values){let i=0;return (s.prefix||'∴')+' '+s.parts.map(p=>typeof p==='string'?p:String(values[i++]||'')).join('');}
  function check(q,index,values,history=[]){
   const fs=fields(q.work[index]);
   if(values.length!==fs.length||fs.some((_,i)=>!String(values[i]||'').trim()))return {complete:false,correct:false,invalid:[]};
+  const missing=fs.flatMap((f,i)=>f.kind==='angle'&&!String(values[i]).includes('∠')||f.kind==='number'&&!String(values[i]).includes('°')?[i]:[]);
+  if(missing.length){const symbols=[...new Set(missing.map(i=>fs[i].kind==='angle'?'∠':'°'))];return {complete:true,correct:false,invalid:missing,message:`缺少 ${symbols.join('、')} 符號，請在格內補上。`};}
   const equal=(expected,actual,i,k)=>{const kind=fields(q.work[i])[k].kind;return norm(expected,kind)===norm(actual,kind)||(q.topic!==7&&kind==='reason'&&['等量代換','計算'].includes(expected)&&['等量代換','計算'].includes(actual));};
   const matches=(row,vs,i)=>row.length===vs.length&&row.every((v,k)=>equal(v,vs[k],i,k));
   const paths=q.paths.filter(p=>history.every((h,i)=>matches(p[i],h,i)));
@@ -87,7 +89,12 @@
   const vertexPosition=point((directions[directions.length-1]+360)/2,24);
   draw+=`<text x="${vertexPosition[0].toFixed(2)}" y="${vertexPosition[1].toFixed(2)}" class="lesson-letter lesson-vertex">${vertex}</text>`;
   const figure=`<svg class="geometry-figure lesson-figure" viewBox="0 0 420 285" role="img" aria-label="${marks.map(([i,j,v])=>angle(i,j)+'='+v+'度').join('；')}">${draw}</svg>`;
-  work.forEach((s,i)=>{s.prefix=i===0||s.label==='列式證明角度總和'?'∵':'∴';});
+  work.forEach((s,i)=>{
+   s.prefix=i===0||s.label==='列式證明角度總和'?'∵':'∴';
+   s.parts=s.parts.map((part,k)=>{if(typeof part!=='string')return part;const text=part.replace(/　?理由：/g,'（');return s.parts[k-1]?.kind==='number'?text.replace(/^°/,''):text;});
+   if(s.parts.at(-1)?.kind==='reason')s.parts.push('）');
+  });
+  paths=paths.map(path=>path.map((values,i)=>values.map((v,k)=>fields(work[i])[k].kind==='number'?String(v)+'°':v)));
   const solution=paths[0].map((row,i)=>formatStep(work[i],row));
   return {topic,instruction,figure,keys:[...letters,vertex],answer,steps:solution,work,paths,wedges,marks,level,labelLayout:{vertex:vertexPosition,rays:directions.map(d=>point(d,112)),center:[210,138]},key:[topic,level,letters.join(''),vertex,wedges.join(','),rotation,mirror,answer].join(':')};
  }
