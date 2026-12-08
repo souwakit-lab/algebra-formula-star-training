@@ -1,9 +1,13 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const G=require('./geometry-lessons.js');let seed=987654321;const random=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
+const distanceToSegment=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy)));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);};
 let count=0;
 for(const topic of [5,6,7])for(let level=1;level<=6;level++)for(let sample=0;sample<150;sample++){
  const q=G.generate(topic,level,random);assert.ok(q.wedges.every(v=>v>0));assert.ok(q.wedges.reduce((a,b)=>a+b,0)<360);assert.ok(q.figure.includes('<svg'));assert.ok(q.figure.length<12000);
  assert.ok(!/先求|再求|再寫出/.test(q.instruction));
+ assert.ok(q.work.every(s=>['∵','∴'].includes(s.prefix)));assert.ok(q.steps.every(s=>/^[∵∴] /.test(s)));
+ q.labelLayout.rays.forEach(end=>assert.ok(distanceToSegment(q.labelLayout.vertex,q.labelLayout.center,end)>16,'vertex glyph clearance'));
+ if(topic===7){assert.equal(q.work.length,level<4?4:6);assert.equal(q.work[0].label,'寫出已知條件');assert.deepEqual(G.fields(q.work[0]).map(f=>f.kind),['angle','angle','relation']);assert.equal(q.work[0].prefix,'∵');assert.equal(q.paths.length>=2,true);}
  q.work.forEach(s=>{if(s.label==='寫出角的加減關係')assert.ok(G.fields(s).every(f=>f.kind!=='reason'));});
  for(const path of q.paths){const history=[];path.forEach((values,i)=>{
   assert.equal(G.check(q,i,values,history).correct,true);const reversed=values.map((v,k)=>G.fields(q.work[i])[k].kind==='angle'?'∠'+v.slice(1).split('').reverse().join(''):v);
@@ -19,6 +23,12 @@ assert.ok(fs.readFileSync('geometry-step-ui.js','utf8').includes("'∠','°'"));
 const script=[...fs.readFileSync('geometry-student.html','utf8').matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].find(m=>m[1].includes('const TOPICS'))[1];
 const ctx=vm.createContext({console,Date,window:{GEOMETRY_CONFIG:{apiUrl:''},addEventListener(){}},document:{addEventListener(){}}});vm.runInContext(script,ctx);
 vm.runInContext(`state=createProgress();state.topics.length=4;state.topics[0].xp=30;normalizeProgress(state);`,ctx);
+for(let i=0;i<1000;i++){
+ const q=vm.runInContext('angleNamingQuestion()',ctx),vertex=q.answer[2];
+ const match=[...q.figure.matchAll(/<text x="([\d.\-]+)" y="([\d.\-]+)">([^<]+)<\/text>/g)].find(m=>m[3]===vertex);assert.ok(match);
+ const p=[Number(match[1]),Number(match[2])];
+ for(const m of q.figure.matchAll(/d="M ([\d.\-]+) ([\d.\-]+) L ([\d.\-]+) ([\d.\-]+)"/g))assert.ok(distanceToSegment(p,[+m[1],+m[2]],[+m[3],+m[4]])>12,'legacy vertex letter clearance');
+}
 assert.equal(vm.runInContext('state.topics.length',ctx),7);assert.equal(vm.runInContext('state.topics[0].xp',ctx),30);
 for(let errors=0;errors<=6;errors++){
  vm.runInContext(`state=createProgress();state.topics[4].xp=20;applyAttempt(state,{topic:5,isCorrect:false,errors:${errors}})`,ctx);assert.equal(vm.runInContext('state.topics[4].xp',ctx),20);

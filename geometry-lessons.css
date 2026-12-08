@@ -1,6 +1,7 @@
 .lesson-figure{width:100%;height:245px!important;max-width:480px;display:block;margin:0 auto;overflow:visible}
 .lesson-figure .lesson-ray{stroke:#eaf3ff;stroke-width:2.4;fill:none;stroke-linecap:round}.lesson-figure .lesson-arc{stroke:#f7d36a;stroke-width:1.7;fill:none}
-.lesson-figure .lesson-letter{fill:#f5f8ff;font:italic 20px Georgia,serif;text-anchor:middle}.lesson-figure .lesson-degree{fill:#ffe28b;font:16px system-ui,sans-serif;text-anchor:middle;paint-order:stroke;stroke:#121e30;stroke-width:4;stroke-linejoin:round}
+.geometry-figure text{paint-order:stroke;stroke:#182235;stroke-width:4px;stroke-linejoin:round}
+.lesson-figure .lesson-letter{fill:#f5f8ff;font:italic 20px Georgia,serif;text-anchor:middle;dominant-baseline:middle;paint-order:stroke;stroke:#182235;stroke-width:5px;stroke-linejoin:round}.lesson-figure .lesson-degree{fill:#ffe28b;font:16px system-ui,sans-serif;text-anchor:middle;paint-order:stroke;stroke:#121e30;stroke-width:4;stroke-linejoin:round}
 .step-mode #answer-display,.step-mode #answer-hint,.step-mode #keypad,.step-mode #letter-keypad,.step-mode #feedback{display:none!important}
 .step-mode .workspace{align-items:start}.step-mode #practice{overflow:visible;min-height:0}.step-mode .question-instruction{font-size:18px;line-height:1.6}
 #step-workspace{padding:12px 4px 4px;text-align:left;font-size:17px;line-height:1.7;color:#edf5ff}
@@ -10,7 +11,7 @@
 .step-blank{background:#142236;color:#fff;border:1px solid #6c879e;border-radius:6px;height:44px;font-size:18px;text-align:center;padding:5px 7px;box-sizing:border-box;min-width:0}
 .step-blank.angle{width:92px;font-family:Georgia,serif;font-style:italic}.step-blank.number{width:68px}.step-blank.operator{width:93px}.step-blank.reason{width:154px}.step-blank.relation{width:114px}
 .step-blank:focus{outline:2px solid #66cfed;outline-offset:2px}.step-blank.step-invalid{border-color:#ff887c;background:#3a222a}
-.step-message{font-size:15px;color:#c1d4e7;min-height:26px;margin:12px 0 8px}.step-done{font-size:16px;color:#b3dfcf;border-left:2px solid #4ebda2;padding-left:9px;margin:8px 0;overflow-wrap:anywhere}
+.step-message{font-size:15px;color:#c1d4e7;min-height:26px;margin:12px 0 8px}.step-done{font-size:clamp(20px,2vw,24px);line-height:1.8;font-weight:600;color:#c4f5df;border-left:2px solid #4ebda2;padding-left:12px;margin:12px 0;overflow-wrap:anywhere}.step-logic{font-size:1.3em;color:#ffe28b;line-height:1.2}
 .step-success{color:#89edbc;font-weight:700}.step-verify{width:100%;min-height:44px;border:0;border-radius:7px;background:#ebc86c;color:#172437;font-size:18px;font-weight:700;cursor:pointer}.step-verify:disabled{opacity:.4;cursor:default}
 .step-keyboard{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin-top:12px}.step-keyboard button{min-height:40px;border:1px solid #50637c;background:#25344b;color:white;border-radius:5px;font-size:17px;cursor:pointer}
 .step-mode .question-panel,.step-mode .practice-panel{overflow:visible!important}.step-mode .geometry-figure{min-height:200px}

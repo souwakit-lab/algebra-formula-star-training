@@ -17,7 +17,7 @@
  };
  renderEntry=function(){if(isStep()){renderStep();return;}originalEntry();};
  submitAnswer=function(){if(isStep())verify();else originalSubmit();};
- function format(s,values){let i=0;return s.parts.map(p=>typeof p==='string'?p:values[i++]).join('').replace(/°°/g,'°');}
+ function format(s,values){return GeometryLessons.formatStep(s,values);}
  function record(correct){
   const r=run(),a={id:r.id+(correct?':complete':':error:'+r.errors),questionId:r.id,eventType:correct?'complete':'step-error',errors:r.errors,step:r.index+1,topic:topicId,isCorrect:correct,timestamp:new Date().toISOString(),question:question.instruction,figure:question.figure,studentAnswer:format(question.work[Math.min(r.index,question.work.length-1)],r.values),correctAnswer:question.answer,diagnosis:correct?'':`第 ${r.index+1} 步核對未通過`,process:r.history.map((v,i)=>format(question.work[i],v)).join('\n')};
   const castLevel=currentTopic().level,result=applyAttempt(state,a);
@@ -50,6 +50,7 @@
   }
   const s=question.work[r.index],label=document.createElement('h3');label.textContent=s.label;box.append(label);
   const row=document.createElement('div');row.className='step-equation';let k=0;
+  const logic=document.createElement('span');logic.className='step-logic';logic.textContent=s.prefix;logic.setAttribute('aria-label',s.prefix==='∵'?'因為':'所以');row.append(logic);
   s.parts.forEach(part=>{
    if(typeof part==='string'){const span=document.createElement('span');span.dataset.stepLiteral=part;span.textContent=part.startsWith('°')&&row.lastChild?.value?.endsWith('°')?part.slice(1):part;row.append(span);return;}
    const index=k++;let control;

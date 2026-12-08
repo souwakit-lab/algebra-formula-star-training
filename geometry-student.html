@@ -1769,7 +1769,7 @@ function angleNamingQuestion() {
   const center = [140,86];
   const a = pointAt(center,start,60), b = pointAt(center,start+sweep,60);
   const outside = (angle, name, radius = 73) => label(pointAt(center,angle,radius),name);
-  const centerLabel = outside(start+sweep/2+180,vertex,15);
+  const rayDirections = [start,start+sweep];
   let draw = line(center,a) + line(center,b);
   const keys = [first,vertex,second];
   if (shape === "三角形") draw += line(a,b);
@@ -1779,19 +1779,26 @@ function angleNamingQuestion() {
     keys.push(extra);
   }
   if (shape === "相交直線" || shape === "三點共線") {
+    rayDirections.push(start+180);
     draw += line(center,pointAt(center,start+180,60)) + outside(start+180,extra);
     keys.push(extra);
   }
   if (shape === "相交直線" || shape === "多條射線") {
     const extraDirection = start+sweep+180;
+    rayDirections.push(extraDirection);
     draw += line(center,pointAt(center,extraDirection,60)) + outside(extraDirection,last);
     keys.push(last);
     if (shape === "多條射線") {
       const otherDirection = start+sweep+75;
+      rayDirections.push(otherDirection);
       draw += line(center,pointAt(center,otherDirection,60)) + outside(otherDirection,extra);
       keys.push(extra);
     }
   }
+  const sortedDirections=rayDirections.map(d=>(d%360+360)%360).sort((a,b)=>a-b);
+  let gap=-1,labelDirection=0;
+  sortedDirections.forEach((d,i)=>{const next=sortedDirections[(i+1)%sortedDirections.length]+(i===sortedDirections.length-1?360:0);if(next-d>gap){gap=next-d;labelDirection=(d+next)/2;}});
+  const centerLabel=outside(labelDirection,vertex,40);
   draw += arc(center,start,sweep,25) + centerLabel + outside(start,first) + outside(start+sweep,second);
   const answer = `∠${first}${vertex}${second}`;
   const reversed = `∠${second}${vertex}${first}`;
@@ -2343,9 +2350,9 @@ async function resetProgress() {
 }
 
 </script>
-<link rel="stylesheet" href="geometry-lessons.css?v=20261204b">
-<script defer src="geometry-lessons.js?v=20261204c"></script>
-<script defer src="geometry-step-ui.js?v=20261204c"></script>
+<link rel="stylesheet" href="geometry-lessons.css?v=20261208a">
+<script defer src="geometry-lessons.js?v=20261208a"></script>
+<script defer src="geometry-step-ui.js?v=20261208a"></script>
 </head>
 <body>
   <section id="login-screen" class="login-screen">

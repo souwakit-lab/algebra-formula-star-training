@@ -13,6 +13,7 @@
   return s.replace('+','＋').replace(/[-−]/g,'－');
  };
  const fields=s=>s.parts.filter(p=>typeof p!=='string');
+ function formatStep(s,values){let i=0;return (s.prefix||'∴')+' '+s.parts.map(p=>{if(typeof p==='string')return p;const v=String(values[i++]||'');return p.kind==='angle'&&v&&!v.startsWith('∠')?'∠'+v:v;}).join('').replace(/°°/g,'°');}
  function check(q,index,values,history=[]){
   const fs=fields(q.work[index]);
   if(values.length!==fs.length||fs.some((_,i)=>!String(values[i]||'').trim()))return {complete:false,correct:false,invalid:[]};
@@ -69,6 +70,7 @@
    const u=angle(0,1),k=advanced?angle(2,4):angle(2,3);
    marks=advanced?[[2,3,p],[3,4,q]]:[[2,3,known]];
    instruction=`已知 ${u} 和 ${k} ${relation}，求 ${u}。`;
+   append(step('寫出已知條件',A(),' 和 ',A(),' ',C(),'（已知）'),[[u,k,relation],[k,u,relation]]);
    append(step('運用餘角或補角定義',u,' ',O(),' ',k,' = ',N(),'°　理由：',R()),[['＋',String(target),definition]]);
    if(advanced)calc(k,angle(2,3),angle(3,4),p,q,'＋');
    append(step('將已知角度代入',u,' ',O(),' ',N(),'° = ',N(),'°　理由：',R()),[['＋',String(known),String(target),'等量代換']]);
@@ -78,14 +80,17 @@
   const directions=[0];wedges.forEach(v=>directions.push(directions[directions.length-1]+v));
   const point=(degree,r)=>{const d=(rotation+mirror*degree)*Math.PI/180;return [210+r*Math.cos(d),138-r*Math.sin(d)];};
   const pos=(degree,r)=>point(degree,r).map(v=>v.toFixed(2)).join(' ');
-  let draw=directions.map((d,i)=>{const p=point(d,112),l=point(d,130);return `<path d="M 210 138 L ${p[0].toFixed(2)} ${p[1].toFixed(2)}" class="lesson-ray"/><text x="${l[0].toFixed(2)}" y="${(l[1]+6).toFixed(2)}" class="lesson-letter">${letters[i]}</text>`;}).join('');
+  let draw=directions.map((d,i)=>{const p=point(d,112),l=point(d,132);return `<path d="M 210 138 L ${p[0].toFixed(2)} ${p[1].toFixed(2)}" class="lesson-ray"/><text x="${l[0].toFixed(2)}" y="${l[1].toFixed(2)}" class="lesson-letter">${letters[i]}</text>`;}).join('');
   marks.forEach(([i,j,value],index)=>{const delta=directions[j]-directions[i],r=j-i>1?82:index%2?58:32;draw+=`<path d="M ${pos(directions[i],r)} A ${r} ${r} 0 ${delta>180?1:0} ${mirror>0?0:1} ${pos(directions[j],r)}" class="lesson-arc"/>`;const p=point((directions[i]+directions[j])/2,r+18);draw+=`<text x="${p[0].toFixed(2)}" y="${(p[1]+5).toFixed(2)}" class="lesson-degree">${value}°</text>`;});
-  draw+=`<text x="202" y="156" class="lesson-letter">${vertex}</text>`;
+  // Put the vertex name in the empty sector outside the fan, never on a ray.
+  const vertexPosition=point((directions[directions.length-1]+360)/2,24);
+  draw+=`<text x="${vertexPosition[0].toFixed(2)}" y="${vertexPosition[1].toFixed(2)}" class="lesson-letter lesson-vertex">${vertex}</text>`;
   const figure=`<svg class="geometry-figure lesson-figure" viewBox="0 0 420 285" role="img" aria-label="${marks.map(([i,j,v])=>angle(i,j)+'='+v+'度').join('；')}">${draw}</svg>`;
-  const solution=paths[0].map((row,i)=>{let k=0;return work[i].parts.map(part=>typeof part==='string'?part:row[k++]).join('');});
-  return {topic,instruction,figure,keys:[...letters,vertex],answer,steps:solution,work,paths,wedges,marks,level,key:[topic,level,letters.join(''),vertex,wedges.join(','),rotation,mirror,answer].join(':')};
+  work.forEach((s,i)=>{s.prefix=i===0||s.label==='列式證明角度總和'?'∵':'∴';});
+  const solution=paths[0].map((row,i)=>formatStep(work[i],row));
+  return {topic,instruction,figure,keys:[...letters,vertex],answer,steps:solution,work,paths,wedges,marks,level,labelLayout:{vertex:vertexPosition,rays:directions.map(d=>point(d,112)),center:[210,138]},key:[topic,level,letters.join(''),vertex,wedges.join(','),rotation,mirror,answer].join(':')};
  }
- const api={generate,check,reward,fields,norm,reasons};
+ const api={generate,check,reward,fields,norm,reasons,formatStep};
  root.GeometryLessons=api;
  if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
