@@ -476,7 +476,8 @@
         return {ok:false,message:'本行方程與原方程的解不同，請檢查符號及等號兩邊的運算。'};
       // Equality may be reversed to keep the variable on the student's chosen side.
       // Still reject an unchanged line (including reordering within each side).
-      if(typed.parts.every((part,i)=>expressionKey(part)===expressionKey(from.parts[i])))
+      const finalFormProgress=solvedForm(actual,variable)&&!solvedForm(previous,variable);
+      if(!finalFormProgress&&typed.parts.every((part,i)=>expressionKey(part)===expressionKey(from.parts[i])))
         return {ok:false,message:'這一行只是重排原式，請完成一個新的運算步驟。'};
       return {ok:true,solved:solvedForm(actual,variable),message:'正確的等價變形；中間步驟字母可在任一邊，最後須字母在左、答案約至最簡。'};
     }catch(e){return {ok:false,message:'請填寫有唯一解的完整一元一次方程，並檢查分母、括號及未知數。'};}
