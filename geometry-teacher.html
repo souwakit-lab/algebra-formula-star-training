@@ -332,6 +332,7 @@ function angleDiagnosis(given,answer) {
   if (!given.includes("∠")) return "缺少 ∠ 符號";
   if (given[0] !== "∠" || given.slice(1).includes("∠")) return "∠ 符號位置有誤或重複";
   if (!/^[A-Z]+$/.test(given.slice(1))) return given.length === 1 ? "只有 ∠，未填字母" : "角名應使用英文字母";
+  if (/^∠[A-Z]$/.test(given)) return given[1]===answer[2] ? "同一頂點有多個角，請用三個字母寫出角名。" : "所填頂點不是題目所指的角。";
   if (given.length < 4) return "字母不足三個";
   if (given.length > 4) return "字母多於三個";
   if (given[2] !== answer[2]) return "中間字母不是角的頂點";

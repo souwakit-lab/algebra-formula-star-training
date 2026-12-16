@@ -7,6 +7,16 @@
  const step=(label,prefix,...parts)=>({label,prefix,parts});
  const norm=v=>Math.hypot(...v),unit=v=>v.map(x=>x/norm(v)),minus=(a,b)=>a.map((v,i)=>v-b[i]);
  const distance=(p,a,b)=>{const d=minus(b,a),t=Math.max(0,Math.min(1,minus(p,a).reduce((s,v,i)=>s+v*d[i],0)/(norm(d)**2)));return norm(minus(p,a.map((v,i)=>v+t*d[i])));};
+ function singleAngleVertices(points,edges,labels){
+  return points.flatMap((p,index)=>{
+   const rays=[];
+   edges.forEach(([a,b])=>{if(distance(p,points[a],points[b])>1e-7)return;for(const endpoint of [points[a],points[b]]){
+    const vector=minus(endpoint,p);if(norm(vector)<1e-7)continue;const direction=unit(vector);
+    if(!rays.some(v=>norm(minus(v,direction))<1e-7))rays.push(direction);
+   }});
+   return rays.length===2?[labels[index]]:[];
+  });
+ }
  function diagram(raw,edges,labels,marks,rng){
   const turn=rng()*Math.PI*2,mirror=rng()<.5?-1:1;
   const rotated=raw.map(([x,y])=>[mirror*x*Math.cos(turn)-y*Math.sin(turn),mirror*x*Math.sin(turn)+y*Math.cos(turn)]);
@@ -58,11 +68,17 @@
   let solutions=paths;
   const add=(s,variants)=>{work.push(s);solutions=solutions.flatMap(p=>variants.map(v=>[...p,v]));};
   const context=(name)=>add(step('填寫所用的三角形','', '在 ',T(),' 中，'),[[name]]);
-  const sum=(unknown,a,b)=>{const s=step('列出三角形內角和','∵',unknown,' ',O(),' ',A(),' ',O(),' ',A(),' = ',N(),'（',R(),'）');s.knownFirst=a;add(s,[['＋',a,'＋',b,'180°','三角形內角和定理'],['＋',b,'＋',a,'180°','三角形內角和定理']]);};
+  const sum=(unknown,a,b,unknownAngle)=>{
+   const s=step('列出三角形內角和','∵',unknownAngle?field('angle','所求角的名稱'):unknown,' ',O(),' ',A(),' ',O(),' ',A(),' = ',N(),'（',R(),'）');
+   s.knownFirst=a;s.knownFirstIndex=unknownAngle?2:1;
+   if(unknownAngle)s.angleSumIndices=[0,2,4];
+   const prefix=unknownAngle?[unknownAngle]:[];
+   add(s,[[...prefix,'＋',a,'＋',b,'180°','三角形內角和定理'],[...prefix,'＋',b,'＋',a,'180°','三角形內角和定理']]);
+  };
   const substitute=(unknown,a,b)=>{
    const previous=work.at(-1);
    work.push(step('代入已知角度','∴',unknown,' ',O(),' ',N(),' ',O(),' ',N(),' = ',N(),'（',R(),'）'));
-   solutions=solutions.map(p=>{const swapped=G.norm(p.at(-1)[1],'angle')!==G.norm(previous.knownFirst,'angle');return [...p,['＋',(swapped?b:a)+'°','＋',(swapped?a:b)+'°','180°','等量代換']];});
+   solutions=solutions.map(p=>{const swapped=G.norm(p.at(-1)[previous.knownFirstIndex],'angle')!==G.norm(previous.knownFirst,'angle');return [...p,['＋',(swapped?b:a)+'°','＋',(swapped?a:b)+'°','180°','等量代換']];});
   };
   const calculate=(unknown,a,b,result)=>{
    work.push(step('計算所求角','∴',unknown,' = ',N(),' ',O(),' ',N(),' ',O(),' ',N(),' = ',N(),'（',R(),'）'));
@@ -87,10 +103,12 @@
    // P = 0, Q = 1, R = 2, S = 3; Q,R,S lie on one straight line.
    const raw=[[px,py],[0,0],[1,0],[sx,0]],leftBase=angle(0,1,2),leftMiddle=angle(1,2,0),rightMiddle=angle(0,2,3),apexRight=angle(2,0,3);
    method=rng()<.5?1:2;
-   context(triangle(0,1,2));sum('x',leftBase,leftMiddle);substitute('x',a,b);calculate('x',a,b,x);
+   context(triangle(0,1,2));sum('x',leftBase,leftMiddle,angle(1,0,2));substitute('x',a,b);calculate('x',a,b,x);
    if(method===1){
     context(triangle(0,1,3));
-    add(step('列出大三角形內角和','∵',A(),' ',O(),' ',A(),' ',O(),' y = ',N(),'（',R(),'）'),[[angle(1,0,3),'＋',angle(0,1,3),'＋','180°','三角形內角和定理']]);
+    add(step('列出大三角形內角和','∵',A(),' ',O(),' ',A(),' ',O(),' ',A(),' = ',N(),'（',R(),'）'),[[angle(1,0,3),'＋',angle(0,1,3),'＋',angle(0,3,1),'180°','三角形內角和定理']]);
+    work.at(-1).angleSumIndices=[0,2,4];
+    add(step('代入圖中的角度','∴','x ',O(),' ',N(),' ',O(),' ',N(),' ',O(),' y = ',N(),'（',R(),'）'),[['＋',g+'°','＋',a+'°','＋','180°','等量代換']]);
     add(step('代入已求得及已知角度','∴',N(),' ',O(),' ',N(),' ',O(),' ',N(),' ',O(),' y = ',N(),'（',R(),'）'),[[x+'°','＋',g+'°','＋',a+'°','＋','180°','等量代換']]);
     add(step('計算所求角','∴','y = ',N(),' ',O(),' ',N(),' ',O(),' ',N(),' ',O(),' ',N(),' = ',N(),'（',R(),'）'),[['180°','－',x+'°','－',g+'°','－',a+'°',y+'°','計算']]);
    }else{
@@ -99,7 +117,7 @@
     work.push(step('代入已知角度','∴',N(),' ',O(),' ',A(),' = ',N(),'（',R(),'）'));
     solutions=solutions.map(p=>[...p,[b+'°','＋',rightMiddle,'180°','等量代換']]);
     add(step('計算相鄰的角','∴',rightMiddle,' = ',N(),' ',O(),' ',N(),' = ',N(),'（',R(),'）'),[['180°','－',b+'°',(180-b)+'°','計算']]);
-    context(triangle(0,2,3));sum('y',apexRight,rightMiddle);substitute('y',g,180-b);calculate('y',g,180-b,y);
+    context(triangle(0,2,3));sum('y',apexRight,rightMiddle,angle(0,3,2));substitute('y',g,180-b);calculate('y',g,180-b,y);
    }
    drawing=diagram(raw,[[0,1],[0,3],[1,3],[0,2]],labels,[
     {at:0,left:1,right:2,text:'x'},{at:0,left:2,right:3,text:g+'°',wide:true},
@@ -109,6 +127,7 @@
    answer=`x = ${x}°；y = ${y}°`;metrics={a,b,g,x,y,adjacent:180-b};
   }
   const q={topic,level,instruction,answer,method,methodLabel:method?(method===1?'本題方法：大三角形法':'本題方法：平角與小三角形法'):'',figure:drawing.figure,keys:labels.slice(0,topic===8?3:4),work,paths:solutions,metrics,triangleLayout:drawing.layout};
+  q.singleAngleVertices=singleAngleVertices(drawing.layout.points,drawing.layout.edges,labels);
   q.steps=solutions[0].map((row,i)=>G.formatStep(work[i],row));
   q.key=[topic,labels.join(''),JSON.stringify(metrics),method,q.figure].join(':');
   return q;

@@ -14,18 +14,35 @@
   return s.replace('+','＋').replace(/[-−]/g,'－');
  };
  const fields=s=>s.parts.filter(p=>typeof p!=='string');
+ function angleEquivalent(q,expected,actual){
+  const clean=v=>String(v||'').toUpperCase().replace(/\s/g,''),a=clean(expected),b=clean(actual);
+  const shortA=/^∠[A-Z]$/.test(a),shortB=/^∠[A-Z]$/.test(b),allowed=q.singleAngleVertices||[];
+  if(shortA&&!allowed.includes(a[1])||shortB&&!allowed.includes(b[1]))return false;
+  if(shortA||shortB){const vertex=v=>v.length===2?v[1]:/^∠[A-Z]{3}$/.test(v)?v[2]:'';return Boolean(vertex(a))&&vertex(a)===vertex(b);}
+  return norm(a,'angle')===norm(b,'angle');
+ }
  function formatStep(s,values){let i=0;const prefix=s.prefix??'∴';return (prefix?prefix+' ':'')+s.parts.map(p=>typeof p==='string'?p:String(values[i++]||'')).join('');}
  function check(q,index,values,history=[]){
   const fs=fields(q.work[index]);
   if(values.length!==fs.length||fs.some((_,i)=>!String(values[i]||'').trim()))return {complete:false,correct:false,invalid:[]};
   const missing=fs.flatMap((f,i)=>f.kind==='angle'&&!String(values[i]).includes('∠')||f.kind==='number'&&!String(values[i]).includes('°')||f.kind==='triangle'&&!/[△Δ]/.test(String(values[i]))?[i]:[]);
   if(missing.length){const symbols=[...new Set(missing.map(i=>fs[i].kind==='angle'?'∠':fs[i].kind==='triangle'?'△':'°'))];return {complete:true,correct:false,invalid:missing,message:`缺少 ${symbols.join('、')} 符號，請在格內補上。`};}
-  const equal=(expected,actual,i,k)=>{const kind=fields(q.work[i])[k].kind;return norm(expected,kind)===norm(actual,kind)||(q.topic!==7&&kind==='reason'&&['等量代換','計算'].includes(expected)&&['等量代換','計算'].includes(actual));};
-  const matches=(row,vs,i)=>row.length===vs.length&&row.every((v,k)=>equal(v,vs[k],i,k));
+  const ambiguous=fs.flatMap((f,i)=>{const s=String(values[i]).toUpperCase().replace(/\s/g,'');return f.kind==='angle'&&/^∠[A-Z]$/.test(s)&&!(q.singleAngleVertices||[]).includes(s[1])?[i]:[];});
+  if(ambiguous.length)return {complete:true,correct:false,invalid:ambiguous,message:'此角不能只用頂點字母表示，請用三個字母清楚寫出角名。'};
+  const fieldRows=q.work.map(fields);
+  const equal=(expected,actual,i,k)=>{const kind=fieldRows[i][k].kind;return (kind==='angle'?angleEquivalent(q,expected,actual):norm(expected,kind)===norm(actual,kind))||(q.topic!==7&&kind==='reason'&&['等量代換','計算'].includes(expected)&&['等量代換','計算'].includes(actual));};
+  const invalidForRow=(row,vs,i)=>{
+   const group=q.work[i].angleSumIndices||[],remaining=group.map(k=>row[k]);
+   return row.flatMap((v,k)=>{
+    if(group.includes(k)){const at=remaining.findIndex(expected=>equal(expected,vs[k],i,k));if(at<0)return [k];remaining.splice(at,1);return [];}
+    return equal(v,vs[k],i,k)?[]:[k];
+   });
+  };
+  const matches=(row,vs,i)=>row.length===vs.length&&(q.work[i].angleSumIndices?invalidForRow(row,vs,i).length===0:row.every((v,k)=>equal(v,vs[k],i,k)));
   const paths=q.paths.filter(p=>history.every((h,i)=>matches(p[i],h,i)));
   const candidates=paths.map(p=>p[index]);
   const correct=candidates.some(row=>matches(row,values,index));
-  const invalid=candidates.map(row=>row.flatMap((v,k)=>equal(v,values[k],index,k)?[]:[k])).sort((a,b)=>a.length-b.length)[0]||fs.map((_,i)=>i);
+  const invalid=candidates.map(row=>invalidForRow(row,values,index)).sort((a,b)=>a.length-b.length)[0]||fs.map((_,i)=>i);
   return {complete:true,correct,invalid:correct?[]:invalid};
  }
  function generate(topic,level=1,rng=Math.random){
@@ -100,7 +117,7 @@
   const solution=paths[0].map((row,i)=>formatStep(work[i],row));
   return {topic,instruction,figure,keys:[...letters,vertex],answer,steps:solution,work,paths,wedges,marks,level,labelLayout:{vertex:vertexPosition,rays:directions.map(d=>point(d,112)),center:[210,138]},key:[topic,level,letters.join(''),vertex,wedges.join(','),rotation,mirror,answer].join(':')};
  }
- const api={generate,check,reward,fields,norm,reasons,formatStep};
+ const api={generate,check,reward,fields,norm,reasons,formatStep,angleEquivalent};
  root.GeometryLessons=api;
  if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

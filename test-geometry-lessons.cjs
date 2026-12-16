@@ -34,6 +34,7 @@ assert.equal(vm.runInContext("correctConversion(['1','90','90'],[1,1,90,90])",ct
 assert.equal(vm.runInContext("correctConversion(['1','90°','90°'],[1,1,90,90])",ctx),true);
 for(let i=0;i<1000;i++){
  const q=vm.runInContext('angleNamingQuestion()',ctx),vertex=q.answer[2];
+ assert.equal(q.accepted.includes('∠'+vertex),q.singleAngleVertices.includes(vertex));
  const match=[...q.figure.matchAll(/<text x="([\d.\-]+)" y="([\d.\-]+)">([^<]+)<\/text>/g)].find(m=>m[3]===vertex);assert.ok(match);
  const p=[Number(match[1]),Number(match[2])];
  for(const m of q.figure.matchAll(/d="M ([\d.\-]+) ([\d.\-]+) L ([\d.\-]+) ([\d.\-]+)"/g))assert.ok(distanceToSegment(p,[+m[1],+m[2]],[+m[3],+m[4]])>12,'legacy vertex letter clearance');

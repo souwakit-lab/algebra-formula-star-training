@@ -1675,6 +1675,7 @@ function angleDiagnosis(given,answer) {
   if (!given.includes("∠")) return "缺少 ∠ 符號";
   if (given[0] !== "∠" || given.slice(1).includes("∠")) return "∠ 符號位置有誤或重複";
   if (!/^[A-Z]+$/.test(given.slice(1))) return given.length === 1 ? "只有 ∠，未填字母" : "角名應使用英文字母";
+  if (/^∠[A-Z]$/.test(given)) return given[1]===answer[2] ? "同一頂點有多個角，請用三個字母寫出角名。" : "所填頂點不是題目所指的角。";
   if (given.length < 4) return "字母不足三個";
   if (given.length > 4) return "字母多於三個";
   if (given[2] !== answer[2]) return "中間字母不是角的頂點";
@@ -1802,8 +1803,9 @@ function angleNamingQuestion() {
   draw += arc(center,start,sweep,25) + centerLabel + outside(start,first) + outside(start+sweep,second);
   const answer = `∠${first}${vertex}${second}`;
   const reversed = `∠${second}${vertex}${first}`;
+  const singleAngleNames=rayDirections.length===2?[`∠${vertex}`]:[];
   return { instruction:"用「∠」和三個字母命名圖中標示的角。", figure:geometryFigure(draw,`${shape}中的角，請看金色弧線`),
-    answer, accepted:[answer,reversed], keys:keys.sort(), steps:[`弧線所標示的角以 ${vertex} 為頂點，命名時把 ${vertex} 放在中間。`,`沿兩條邊可得到 ${answer} 或 ${reversed}。`] };
+    answer, accepted:[answer,reversed,...singleAngleNames], keys:keys.sort(), steps:[`弧線所標示的角以 ${vertex} 為頂點，命名時把 ${vertex} 放在中間。`,`沿兩條邊可得到 ${answer} 或 ${reversed}。`], singleAngleVertices:singleAngleNames.length?[vertex]:[] };
 }
 const DEGREE_ANGLES = [["直角",90],["平角",180],["周角",360]];
 const RATIOS = [[1,2],[1,3],[2,3],[1,4],[3,4],[1,5],[2,5],[3,5],[4,5],[1,6],[5,6],[3,2],[5,3],[2,1],[3,1]];
@@ -2358,8 +2360,8 @@ async function resetProgress() {
 
 </script>
 <link rel="stylesheet" href="geometry-lessons.css?v=20261216a">
-<script defer src="geometry-lessons.js?v=20261216a"></script>
-<script defer src="geometry-triangles.js?v=20261216a"></script>
+<script defer src="geometry-lessons.js?v=20261216b"></script>
+<script defer src="geometry-triangles.js?v=20261216b"></script>
 <script defer src="geometry-step-ui.js?v=20261216a"></script>
 </head>
 <body>
