@@ -46,8 +46,6 @@
   const header=document.createElement('div');header.className='step-status';header.innerHTML='<strong></strong><span></span>';
   header.firstChild.textContent=`${r.completed?'本題完成':'第 '+(r.index+1)+' / '+question.work.length+' 步'}`;
   header.lastChild.textContent=`本題${r.completed?'獲得':'可得'} ${GeometryLessons.reward(r.errors)} EXP`;box.append(header);
-  if(question.methodLabel){const method=document.createElement('p');method.className='triangle-method';method.textContent=question.methodLabel;box.append(method);}
-  if(question.topic===9&&!r.completed&&question.work[r.index]?.focusTriangle){const note=document.createElement('p');note.className='triangle-focus-note';note.textContent='高亮部分是本步討論的三角形。';box.append(note);}
   r.history.forEach((values,i)=>{const row=document.createElement('p');row.className='step-done';row.textContent=format(question.work[i],values);box.append(row);});
   if(r.completed){
    const note=document.createElement('p');note.className='step-success';note.textContent=`完成全部步驟！＋${GeometryLessons.reward(r.errors)} EXP`;
