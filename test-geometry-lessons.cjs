@@ -38,7 +38,7 @@ for(let i=0;i<1000;i++){
  const p=[Number(match[1]),Number(match[2])];
  for(const m of q.figure.matchAll(/d="M ([\d.\-]+) ([\d.\-]+) L ([\d.\-]+) ([\d.\-]+)"/g))assert.ok(distanceToSegment(p,[+m[1],+m[2]],[+m[3],+m[4]])>12,'legacy vertex letter clearance');
 }
-assert.equal(vm.runInContext('state.topics.length',ctx),7);assert.equal(vm.runInContext('state.topics[0].xp',ctx),30);
+assert.equal(vm.runInContext('state.topics.length',ctx),9);assert.equal(vm.runInContext('state.topics[0].xp',ctx),30);
 for(let errors=0;errors<=6;errors++){
  vm.runInContext(`state=createProgress();state.topics[4].xp=20;applyAttempt(state,{topic:5,isCorrect:false,errors:${errors}})`,ctx);assert.equal(vm.runInContext('state.topics[4].xp',ctx),20);
  vm.runInContext(`applyAttempt(state,{topic:5,isCorrect:true,errors:${errors}})`,ctx);assert.equal(vm.runInContext('state.topics[4].xp',ctx),20+G.reward(errors));

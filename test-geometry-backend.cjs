@@ -60,7 +60,7 @@ async function frontendContract(){
  assert.ok(calls.includes('save')&&calls.includes('dashboard'));console.log('PASS: actual student sync() -> independent backend -> teacher remoteSnapshot(); receipts drain queue, repeated sync does not double score.');
 }
 const stepIdentity={className:'SG1B',id:3,name:'STEP QA'};
-for(const topic of [5,6,7]){
+for(const topic of [5,6,7,8,9]){
  const stateBefore=context.geo26Player_(stepIdentity).state;
  const batch=[1,2,3,4].map(errors=>({...answer(`step-${topic}-e${errors}`,topic,false),errors,questionId:`question-${topic}`,eventType:'step-error'}));
  const completion={...answer(`step-${topic}-complete`,topic),errors:4,questionId:`question-${topic}`,eventType:'complete',process:'定義、代入、計算'};
@@ -73,7 +73,11 @@ for(const topic of [5,6,7]){
 const sixBefore=context.geo26Player_(stepIdentity).state;
 context.geo26Reset_('resetClass',{className:'SG1B',topic:6,resetId:'new-topic-proof'});
 const sixAfter=context.geo26Player_(stepIdentity).state;assert.equal(sixAfter.topics[5].xp,0);assert.equal(sixAfter.topics[4].xp,4);assert.equal(sixAfter.topics[6].xp,4);
-const oldState=context.geo26New_(':');oldState.topics.length=4;oldState.topics[0].xp=34;context.geo26TopicVersions_(oldState,'SG1A',{});assert.equal(oldState.topics.length,7);assert.equal(oldState.topics[0].xp,34);
+const oldState=context.geo26New_(':');oldState.topics.length=4;oldState.topics[0].xp=34;context.geo26TopicVersions_(oldState,'SG1A',{});assert.equal(oldState.topics.length,9);assert.equal(oldState.topics[0].xp,34);
 assert.equal(context.geo26Dashboard_('').capabilities.stepLessons,true);
-console.log('PASS: all six topics, step-error zero deductions, 4 EXP floor, completion deduplication, new-topic reset isolation and legacy 4-slot migration.');
+assert.equal(context.geo26Dashboard_('').capabilities.triangleLessons,true);
+const triangleBefore=context.geo26Player_(stepIdentity).state;
+context.geo26Reset_('resetClass',{className:'SG1B',topic:8,resetId:'triangle-only-reset'});
+const triangleAfter=context.geo26Player_(stepIdentity).state;assert.equal(triangleAfter.topics[7].xp,0);assert.equal(triangleAfter.topics[8].xp,4);assert.equal(triangleAfter.topics[4].xp,4);
+console.log('PASS: all eight topics, zero deductions, 4 EXP floor, deduplication, new-topic reset isolation and legacy migration.');
 frontendContract().catch(e=>{console.error(e);process.exitCode=1;});

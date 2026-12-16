@@ -1,7 +1,7 @@
 /* Pure generators and step checking. Topic slot 3 stays reserved for old data. */
 (function(root){
  'use strict';
- const reasons=['已知','餘角定義','補角定義','等量代換','計算'];
+ const reasons=['已知','餘角定義','補角定義','三角形內角和定理','平角定義','等量代換','計算'];
  const field=(kind,label)=>({kind,label,options:kind==='reason'?reasons:kind==='operator'?['＋','－']:kind==='relation'?['互餘','互補']:null});
  const A=()=>field('angle','角的名稱'),N=()=>field('number','角度'),O=()=>field('operator','加減符號'),R=()=>field('reason','理由'),C=()=>field('relation','角的關係');
  const step=(label,...parts)=>({label,parts});
@@ -9,16 +9,17 @@
  const norm=(v,kind)=>{
   let s=String(v||'').trim().toUpperCase().replace(/\s/g,'');
   if(kind==='angle'){s=s.replace(/^∠/,'');return /^[A-Z]{3}$/.test(s)?[s[0],s[2]].sort().join('')+s[1]:s;}
+  if(kind==='triangle'){s=s.replace(/^[△Δ]/,'');return /^[A-Z]{3}$/.test(s)?s.split('').sort().join(''):s;}
   if(kind==='number'){s=s.replace(/°$/,'');return /^\d+$/.test(s)?String(Number(s)):s;}
   return s.replace('+','＋').replace(/[-−]/g,'－');
  };
  const fields=s=>s.parts.filter(p=>typeof p!=='string');
- function formatStep(s,values){let i=0;return (s.prefix||'∴')+' '+s.parts.map(p=>typeof p==='string'?p:String(values[i++]||'')).join('');}
+ function formatStep(s,values){let i=0;const prefix=s.prefix??'∴';return (prefix?prefix+' ':'')+s.parts.map(p=>typeof p==='string'?p:String(values[i++]||'')).join('');}
  function check(q,index,values,history=[]){
   const fs=fields(q.work[index]);
   if(values.length!==fs.length||fs.some((_,i)=>!String(values[i]||'').trim()))return {complete:false,correct:false,invalid:[]};
-  const missing=fs.flatMap((f,i)=>f.kind==='angle'&&!String(values[i]).includes('∠')||f.kind==='number'&&!String(values[i]).includes('°')?[i]:[]);
-  if(missing.length){const symbols=[...new Set(missing.map(i=>fs[i].kind==='angle'?'∠':'°'))];return {complete:true,correct:false,invalid:missing,message:`缺少 ${symbols.join('、')} 符號，請在格內補上。`};}
+  const missing=fs.flatMap((f,i)=>f.kind==='angle'&&!String(values[i]).includes('∠')||f.kind==='number'&&!String(values[i]).includes('°')||f.kind==='triangle'&&!/[△Δ]/.test(String(values[i]))?[i]:[]);
+  if(missing.length){const symbols=[...new Set(missing.map(i=>fs[i].kind==='angle'?'∠':fs[i].kind==='triangle'?'△':'°'))];return {complete:true,correct:false,invalid:missing,message:`缺少 ${symbols.join('、')} 符號，請在格內補上。`};}
   const equal=(expected,actual,i,k)=>{const kind=fields(q.work[i])[k].kind;return norm(expected,kind)===norm(actual,kind)||(q.topic!==7&&kind==='reason'&&['等量代換','計算'].includes(expected)&&['等量代換','計算'].includes(actual));};
   const matches=(row,vs,i)=>row.length===vs.length&&row.every((v,k)=>equal(v,vs[k],i,k));
   const paths=q.paths.filter(p=>history.every((h,i)=>matches(p[i],h,i)));
@@ -28,6 +29,7 @@
   return {complete:true,correct,invalid:correct?[]:invalid};
  }
  function generate(topic,level=1,rng=Math.random){
+  if(topic>=8){if(!root.GeometryTriangles)throw Error('Triangle lessons are not loaded');return root.GeometryTriangles.generate(topic,level,rng);}
   const int=(a,b)=>a+Math.floor(rng()*(b-a+1));
   const shuffle=arr=>{for(let i=arr.length-1;i>0;i--){const j=int(0,i);[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;};
   const letters=shuffle('ABCDEFGHJKLMNPQRSTUVWXYZ'.split('')).slice(0,6),vertex=letters.pop();

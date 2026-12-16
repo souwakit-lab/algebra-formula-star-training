@@ -9,7 +9,10 @@ s=vm.runInContext('topicStatistics(fixture.filter(p=>p.className==="SG1A"),1)',c
 s=vm.runInContext('topicStatistics(fixture,2)',context);assert.equal(s.count,2);assert.equal(s.totalScore,110);assert.equal(s.maxLevel,2);
 s=vm.runInContext('topicStatistics(fixture,4)',context);assert.equal(s.count,1);assert.equal(s.totalScore,60);
 s=vm.runInContext('topicStatistics([],4)',context);assert.equal(s.count,0);assert.equal(s.averageScore,0);assert.equal(s.maxLevel,0);
-for(const id of [1,2,4])assert.ok(html.includes(`id="tier-${id}-progress"`));
+for(const id of [1,2,4,5,6,7,8,9])assert.ok(html.includes(`id="tier-${id}-progress"`));
+vm.runInContext(`newPlayer={className:'SG1A',id:4,name:'QA',topics:createProgress().topics};newPlayer.topics[7]={level:2,xp:10,total:6};newPlayer.topics[8]={level:3,xp:8,total:13};`,context);
+s=vm.runInContext('topicStatistics([newPlayer],8)',context);assert.equal(s.totalScore,60);assert.equal(s.maxLevel,2);
+s=vm.runInContext('topicStatistics([newPlayer],9)',context);assert.equal(s.totalScore,108);assert.equal(s.maxLevel,3);
 assert.ok(html.includes('本級 ${topic.xp}/50 EXP'));assert.ok(html.includes('各級人數分布'));
 console.log('PASS: per-topic and class-filtered level/EXP summaries, inactive student exclusion, unlimited levels, empty states and inline script syntax.');
 module.exports=players;

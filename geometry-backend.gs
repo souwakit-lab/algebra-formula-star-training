@@ -2,7 +2,7 @@
 // Existing routes, sheets, passwords and game state are not modified.
 const GEO26_SHEETS = {players:'幾何26_學生進度',answers:'幾何26_作答紀錄',meta:'幾何26_班級狀態'};
 const GEO26_CLASSES = ['SG1A','SG1B'];
-const GEO26_TOPICS = [1,2,4,5,6,7];
+const GEO26_TOPICS = [1,2,4,5,6,7,8,9];
 const GEO26_PASSWORD_HASH = '0b3116c18e089621c175bdceb30ff91fed2a21e96fd899109dacdbf002397936';
 function geo26Json_(data){return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON);}
 function geo26Get_(e){
@@ -37,10 +37,10 @@ function geo26Identity_(p){
  if(!className||!Number.isInteger(id)||id<1||id>34||(className==='SG1B'&&id===29))throw Error('Invalid student');
  return {className,id,name:String(p.name||'').slice(0,40)};
 }
-function geo26New_(epoch){return {epoch:epoch||':',expPerLevel:50,topics:Array.from({length:7},()=>({level:1,xp:0,total:0,correct:0,streak:0,mistakes:0})),streak:0,mistakes:0,wrongAnswers:[]};}
+function geo26New_(epoch){return {epoch:epoch||':',expPerLevel:50,topics:Array.from({length:9},()=>({level:1,xp:0,total:0,correct:0,streak:0,mistakes:0})),streak:0,mistakes:0,wrongAnswers:[]};}
 function geo26Epoch_(sheets,className){const row=geo26Rows_(sheets.meta).find(r=>r[0]===className);return row?String(row[1]):':';}
 function geo26TopicVersions_(state,className,properties){
- while(state.topics.length<7)state.topics.push(geo26New_().topics[0]);
+ while(state.topics.length<9)state.topics.push(geo26New_().topics[0]);
  const props=properties||PropertiesService.getScriptProperties().getProperties();
  state.topicEpochs=state.topicEpochs||{};
  GEO26_TOPICS.forEach(topic=>{
@@ -89,13 +89,13 @@ function geo26Player_(params){
  const identity=geo26Identity_(params),sheets=geo26Sheets_(),record=geo26Read_(sheets,identity),ids=String(params.ids||'').split(',').filter(Boolean).slice(0,12);
  const received=geo26Rows_(sheets.answers).filter(r=>geo26CurrentAnswer_(r,record.state,identity)&&ids.includes(String(r[3]))).map(r=>String(r[3]));
  (record.state.discardedIds||[]).forEach(id=>{if(ids.includes(id)&&!received.includes(id))received.push(id);});
- return {ok:true,state:record.state,received,bossHp:geo26Boss_(sheets,identity.className),bossMaxHp:300000};
+ return {ok:true,state:record.state,received,bossHp:geo26Boss_(sheets,identity.className),bossMaxHp:300000,capabilities:{triangleLessons:true,supportedTopics:GEO26_TOPICS}};
 }
 function geo26Dashboard_(scope){
  geo26Scope_(scope);const sheets=geo26Sheets_(),records=geo26Records_(sheets,scope),players=records.map(r=>geo26Summary_(r.identity,r.state));
  const angleMistakes=records.flatMap(r=>r.state.wrongAnswers.filter(a=>a.topic===2).map(a=>Object.assign({},a,r.identity))).sort((a,b)=>String(b.timestamp).localeCompare(String(a.timestamp))).slice(0,100);
  const props=PropertiesService.getScriptProperties(),resetReceipts={};GEO26_TOPICS.forEach(topic=>resetReceipts[topic]=props.getProperty('geo26:reset:'+(scope||'all')+':topic:'+topic)||'');
- return {ok:true,players,angleMistakes,bossHp:Math.max(0,300000-45*players.reduce((n,p)=>n+p.correct,0)),bossMaxHp:300000,resetId:props.getProperty('geo26:reset:'+ (scope||'all'))||'',resetReceipts,capabilities:{topicReset:true,stepLessons:true}};
+ return {ok:true,players,angleMistakes,bossHp:Math.max(0,300000-45*players.reduce((n,p)=>n+p.correct,0)),bossMaxHp:300000,resetId:props.getProperty('geo26:reset:'+ (scope||'all'))||'',resetReceipts,capabilities:{topicReset:true,stepLessons:true,triangleLessons:true,supportedTopics:GEO26_TOPICS}};
 }
 function geo26Attempt_(raw){
  if(!raw||!GEO26_TOPICS.includes(raw.topic)||typeof raw.isCorrect!=='boolean'||!/^[-A-Za-z0-9_:]{1,100}$/.test(String(raw.id||'')))throw Error('Invalid attempt');

@@ -1603,8 +1603,8 @@ const Battle = (() => {
 </script>
   <script>
 // Keep the existing storage slot for angle conversion after removing angle classification.
-const TOPICS = { 1:"找出等長線段", 2:"用字母命名角", 4:"將角換算成度數", 5:"角的加減", 6:"餘角與補角的證明", 7:"互餘互補求角" };
-const TOPIC_IDS = [1, 2, 4, 5, 6, 7];
+const TOPICS = { 1:"找出等長線段", 2:"用字母命名角", 4:"將角換算成度數", 5:"角的加減", 6:"餘角與補角的證明", 7:"互餘互補求角", 8:"三角形內角和求角", 9:"分割三角形綜合求角" };
+const TOPIC_IDS = [1, 2, 4, 5, 6, 7, 8, 9];
 const topicProgress = (state,id) => state.topics[id-1];
 const STORAGE_PREFIX = "geometry-26:v1:";
 const BOSS_HP = 300000;
@@ -1612,10 +1612,10 @@ const HIT_DAMAGE = 45;
 const EXP_PER_LEVEL = 50;
 const LEGACY_EXP_PER_LEVEL = 100;
 function createProgress(epoch = "", expPerLevel = EXP_PER_LEVEL) {
-  return { epoch, expPerLevel, topics: Array.from({length:7},() => ({ level:1, xp:0, total:0, correct:0, streak:0, mistakes:0 })), streak:0, mistakes:0, wrongAnswers:[] };
+  return { epoch, expPerLevel, topics: Array.from({length:9},() => ({ level:1, xp:0, total:0, correct:0, streak:0, mistakes:0 })), streak:0, mistakes:0, wrongAnswers:[] };
 }
 function normalizeProgress(state) {
-  while (state.topics.length < 7) state.topics.push(createProgress().topics[0]);
+  while (state.topics.length < 9) state.topics.push(createProgress().topics[0]);
   state.wrongAnswers = state.wrongAnswers || [];
   if (state.topics[2].total) {
     state.topics[2] = createProgress().topics[2];
@@ -1838,6 +1838,7 @@ function correctConversion(entries, [num, den, base, result]) {
 
 const $ = id => document.getElementById(id);
 const API_URL = window.GEOMETRY_CONFIG.apiUrl;
+let triangleSyncReady = !API_URL;
 const recent = Object.fromEntries(TOPIC_IDS.map(id=>[id,[]]));
 let player, state, question;
 let topicId = 1;
@@ -1861,6 +1862,8 @@ const rankNames = ["初級魔法學徒","星紋術士","星海導師","極光賢
 const avatar = level => window.EQUATION_BUNDLE_ASSETS[`hero-lv${Math.min(level,5)}.webp`];
 const topicHints = { 1:"找出另一條等長線段。",2:"找出弧線兩端所在的邊，頂點字母放中間。",4:"先寫倍數，再填基本角度和結果。",5:"辨認組成所求角的部分，逐步列式計算。",6:"利用兩角的總和及定義完成證明。",7:"根據互餘或互補的條件，列式、代入及求角。" };
 const inputHints = { 2:"以 ∠ 和英文字母命名圖中的角。",4:"先填倍數，再輸入兩個度數（包括 °）。" };
+topicHints[8]="運用三角形內角和定理，寫出完整過程。";
+topicHints[9]="按本題隨機安排的方法，完成兩個角的推理及計算。";
 
 function populateLogin() {
   Object.keys(studentDB).forEach(name => $("class-select").add(new Option(name,name)));
@@ -1886,7 +1889,7 @@ function login() {
   const saved = localRecords().find(record => record.key === storageKey());
   state = saved?.state || createProgress();
   pending = (saved?.pending || []).filter(answer=>TOPIC_IDS.includes(answer.topic));
-  topicId = TOPIC_IDS.includes(saved?.topicId) ? saved.topicId : 1;
+  topicId = TOPIC_IDS.includes(saved?.topicId) && (saved.topicId<8 || triangleSyncReady) ? saved.topicId : 1;
   $("player-class").textContent = `${className} ${id} 號`;
   $("player-name").textContent = name;
   $("login-screen").classList.add("hidden");
@@ -1932,6 +1935,7 @@ function nextQuestion() {
 }
 function selectTopic(id) {
   if (!player || !TOPIC_IDS.includes(id) || id === topicId) return;
+  if(id>=8&&!triangleSyncReady){$("sync-status").textContent="正在確認三角形題型的同步服務，請稍候。";sync();return;}
   openQuestions.set(topicId,{ question,entries,activeField,locked,attemptFeedback });
   topicId = id;
   saveLocal();
@@ -2122,6 +2126,7 @@ function updateProgressUI() {
   $("mission-hint").textContent = topicHints[topicId];
   document.querySelectorAll("[data-topic]").forEach(button => {
     const id = Number(button.dataset.topic);
+    button.disabled=id>=8&&!triangleSyncReady;
     const track = state.topics[id-1];
     button.setAttribute("aria-pressed",String(id===topicId));
     button.querySelector("small").textContent = `Lv.${track.level} · ${track.xp}/${EXP_PER_LEVEL} EXP`;
@@ -2209,9 +2214,10 @@ async function sync() {
   let wait = 15000;
   $("sync-status").textContent = "同步中…";
   try {
-    const batch = pending.slice(0,12);
+    const batch = pending.filter(answer=>answer.topic<8||triangleSyncReady).slice(0,12);
     if (batch.length) await api("save",{}, { player, epoch:state.epoch, topicEpochs:state.topicEpochs||{}, answers:batch });
     const data = await api("player",{ className:player.className,id:player.id,ids:batch.map(answer => answer.id).join(",") });
+    triangleSyncReady=Boolean(data.capabilities?.triangleLessons);
     const acknowledgements = new Set(data.received);
     const changedTopics=TOPIC_IDS.filter(id=>(state.topicEpochs?.[id]||':')!==(data.state.topicEpochs?.[id]||':'));
     if ((state.epoch || ":") !== data.state.epoch) pending = [];
@@ -2292,7 +2298,7 @@ function openPasswordDialog(action) {
   if (!player) return;
   protectedAction = action;
   $("password-dialog-title").textContent = action === "logout" ? "輸入密碼以登出" : "輸入密碼以重置";
-  $("password-dialog-copy").textContent = action === "logout" ? "驗證後返回學生登入畫面。" : "驗證後可重設六個題型的進度。";
+  $("password-dialog-copy").textContent = action === "logout" ? "驗證後返回學生登入畫面。" : "驗證後可重設八個題型的進度。";
   $("action-password").value = "";
   $("password-error").textContent = "";
   $("password-dialog").showModal();
@@ -2351,9 +2357,10 @@ async function resetProgress() {
 }
 
 </script>
-<link rel="stylesheet" href="geometry-lessons.css?v=20261208c">
-<script defer src="geometry-lessons.js?v=20261208c"></script>
-<script defer src="geometry-step-ui.js?v=20261208c"></script>
+<link rel="stylesheet" href="geometry-lessons.css?v=20261216a">
+<script defer src="geometry-lessons.js?v=20261216a"></script>
+<script defer src="geometry-triangles.js?v=20261216a"></script>
+<script defer src="geometry-step-ui.js?v=20261216a"></script>
 </head>
 <body>
   <section id="login-screen" class="login-screen">
@@ -2394,7 +2401,7 @@ async function resetProgress() {
       <div><span>目前連勝</span><strong id="streak-count">0</strong></div>
     </section>
     <div class="stats-tools">
-    <label class="stats-level-filter">統計範圍 <select id="stats-filter"><option value="0">全部題型</option><option value="1">題型一 · 找出等長線段</option><option value="2">題型二 · 用字母命名角</option><option value="4">題型三 · 將角換算成度數</option><option value="5">題型四 · 角的加減</option><option value="6">題型五 · 餘角與補角的證明</option><option value="7">題型六 · 互餘互補求角</option></select></label>
+    <label class="stats-level-filter">統計範圍 <select id="stats-filter"><option value="0">全部題型</option><option value="1">題型一 · 找出等長線段</option><option value="2">題型二 · 用字母命名角</option><option value="4">題型三 · 將角換算成度數</option><option value="5">題型四 · 角的加減</option><option value="6">題型五 · 餘角與補角的證明</option><option value="7">題型六 · 互餘互補求角</option><option value="8">題型七 · 三角形內角和求角</option><option value="9">題型八 · 分割三角形綜合求角</option></select></label>
     <div class="student-downloads" aria-label="下載個人學習數據">
       <button id="download-student-overall" type="button"><i data-lucide="file-down"></i><span>總體數據</span></button>
       <button id="download-student-mistakes" type="button"><i data-lucide="list-x"></i><span>檢視錯題</span></button>
@@ -2422,6 +2429,8 @@ async function resetProgress() {
 <button type="button" data-topic="5" aria-pressed="false"><span>題型四 · 角的加減</span><small>Lv.1 · 0/50 EXP</small></button>
 <button type="button" data-topic="6" aria-pressed="false"><span>題型五 · 餘角與補角的證明</span><small>Lv.1 · 0/50 EXP</small></button>
 <button type="button" data-topic="7" aria-pressed="false"><span>題型六 · 互餘互補求角</span><small>Lv.1 · 0/50 EXP</small></button>
+<button type="button" data-topic="8" aria-pressed="false"><span>題型七 · 三角形內角和求角</span><small>Lv.1 · 0/50 EXP</small></button>
+<button type="button" data-topic="9" aria-pressed="false"><span>題型八 · 分割三角形綜合求角</span><small>Lv.1 · 0/50 EXP</small></button>
     </nav>
 
     <section class="skill-strip" aria-label="答題前選擇技能">
@@ -2510,7 +2519,7 @@ async function resetProgress() {
   <dialog id="reset-dialog" class="confirm-dialog">
     <h2>重設全部進度？</h2>
     <p id="reset-message" aria-live="polite"></p>
-    <p>六個題型的經驗與作答統計會回到起點。</p>
+    <p>八個題型的經驗與作答統計會回到起點。</p>
     <div>
       <button type="button" onclick="this.closest('dialog').close()">取消</button>
       <button id="confirm-reset" class="danger" type="button">重設</button>
