@@ -14,6 +14,8 @@ async function main(){
  await vm.runInContext('sync()',student);
  assert.equal(vm.runInContext('triangleSyncReady',student),true,'new backend must confirm support before any write');
  const before=JSON.parse(vm.runInContext('JSON.stringify(state.topics)',student));
+ const oldTestIds=JSON.parse(vm.runInContext("JSON.stringify((state.appliedIds||[]).filter(id=>id.startsWith('triangleQA:')))",student));
+ if(oldTestIds.length){student.oldTestIds=oldTestIds;const receipts=await vm.runInContext("api('player',{className:'SG1A',id:4,ids:oldTestIds.join(',')})",student);oldTestIds.forEach(id=>assert.ok(receipts.received.includes(id),'existing journal receipt must be readable'));}
  const written=new Set();
  for(const topic of [8,9]){
   const already=vm.runInContext(`(state.appliedIds||[]).some(id=>id.startsWith('triangleQA:')&&id.endsWith(':${topic}'))`,student);
@@ -35,7 +37,7 @@ async function main(){
  const teacher=vm.createContext({...base});vm.runInContext(script(teacherHtml),teacher);
  const dashboard=await vm.runInContext('remoteSnapshot()',teacher),player=dashboard.players.find(p=>p.id===4&&p.className==='SG1A');
  assert.ok(player);for(const topic of [8,9])assert.equal(player.topics[topic-1].correct,after[topic-1].correct);
- console.log(JSON.stringify({ok:true,account:'SG1A-4',oneCompletedQuestionEach:true,addedExp:{topic7:10,topic8:10},oldTopicsUnchanged:true,teacherSyncVerified:true,recordsKept:true}));
+ console.log(JSON.stringify({ok:true,account:'SG1A-4',oneCompletedQuestionEach:true,verifiedTestExp:{topic7:10,topic8:10},oldTopicsUnchanged:true,teacherSyncVerified:true,recordsKept:true}));
 }
 const keepAlive=setInterval(()=>{},1000);
 main().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>clearInterval(keepAlive));
