@@ -67,7 +67,7 @@
   const work=[],paths=[[]];
   let solutions=paths;
   const add=(s,variants)=>{work.push(s);solutions=solutions.flatMap(p=>variants.map(v=>[...p,v]));};
-  const context=(name)=>add(step('填寫所用的三角形','', '在 ',T(),' 中，'),[[name]]);
+  const context=(name)=>{const s=step('填寫所用的三角形','', '在 ',T(),' 中，');s.focusTriangle=[...name.slice(1)].map(letter=>labels.indexOf(letter));add(s,[[name]]);};
   const sum=(unknown,a,b,unknownAngle)=>{
    const s=step('列出三角形內角和','∵',unknownAngle?field('angle','所求角的名稱'):unknown,' ',O(),' ',A(),' ',O(),' ',A(),' = ',N(),'（',R(),'）');
    s.knownFirst=a;s.knownFirstIndex=unknownAngle?2:1;
@@ -126,12 +126,25 @@
    instruction=`已知 ${labels[1]}、${labels[2]}、${labels[3]} 三點共線，求 x 和 y。`;
    answer=`x = ${x}°；y = ${y}°`;metrics={a,b,g,x,y,adjacent:180-b};
   }
+  let activeTriangle=null;
+  work.forEach(s=>{if(s.label==='填寫所用的三角形')activeTriangle=s.focusTriangle;if(s.label==='列出平角關係')activeTriangle=null;s.focusTriangle=activeTriangle?[...activeTriangle]:null;});
   const q={topic,level,instruction,answer,method,methodLabel:method?(method===1?'本題方法：大三角形法':'本題方法：平角與小三角形法'):'',figure:drawing.figure,keys:labels.slice(0,topic===8?3:4),work,paths:solutions,metrics,triangleLayout:drawing.layout};
   q.singleAngleVertices=singleAngleVertices(drawing.layout.points,drawing.layout.edges,labels);
   q.steps=solutions[0].map((row,i)=>G.formatStep(work[i],row));
   q.key=[topic,labels.join(''),JSON.stringify(metrics),method,q.figure].join(':');
   return q;
  }
- const api={generate,distanceToSegment:distance};root.GeometryTriangles=api;
+ function figureForStep(q,index){
+  if(q.topic!==9)return q.figure;
+  const focus=q.work[index]?.focusTriangle,key=focus?focus.join('-'):'none';
+  let svg=q.figure.replace('<svg ',`<svg data-focus-key="${key}" `);
+  if(!focus)return svg;
+  const name=focus.map(i=>q.keys[i]).join('');svg=svg.replace(/aria-label="([^"]*)"/,(_,text)=>`aria-label="${text}；目前高亮三角形${name}"`);
+  const d=focus.map((i,k)=>`${k?'L':'M'} ${q.triangleLayout.points[i].map(n=>n.toFixed(2)).join(' ')}`).join(' ')+' Z';
+  const fill=`<path class="triangle-focus-area" d="${d}"/>`,outline=`<path class="triangle-focus-outline" d="${d}"/>`;
+  svg=svg.replace('<path class="lesson-ray"',fill+'<path class="lesson-ray"');
+  return svg.replace('<path class="lesson-arc"',outline+'<path class="lesson-arc"');
+ }
+ const api={generate,figureForStep,distanceToSegment:distance};root.GeometryTriangles=api;
  if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
