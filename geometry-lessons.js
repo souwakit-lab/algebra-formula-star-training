@@ -32,13 +32,13 @@
   const fieldRows=q.work.map(fields);
   const equal=(expected,actual,i,k)=>{const kind=fieldRows[i][k].kind;return (kind==='angle'?angleEquivalent(q,expected,actual):norm(expected,kind)===norm(actual,kind))||(q.topic!==7&&kind==='reason'&&['等量代換','計算'].includes(expected)&&['等量代換','計算'].includes(actual));};
   const invalidForRow=(row,vs,i)=>{
-   const group=q.work[i].angleSumIndices||[],remaining=group.map(k=>row[k]);
+   const group=q.work[i].angleSumIndices||q.work[i].subtrahendIndices||[],remaining=group.map(k=>row[k]);
    return row.flatMap((v,k)=>{
     if(group.includes(k)){const at=remaining.findIndex(expected=>equal(expected,vs[k],i,k));if(at<0)return [k];remaining.splice(at,1);return [];}
     return equal(v,vs[k],i,k)?[]:[k];
    });
   };
-  const matches=(row,vs,i)=>row.length===vs.length&&(q.work[i].angleSumIndices?invalidForRow(row,vs,i).length===0:row.every((v,k)=>equal(v,vs[k],i,k)));
+  const matches=(row,vs,i)=>row.length===vs.length&&((q.work[i].angleSumIndices||q.work[i].subtrahendIndices)?invalidForRow(row,vs,i).length===0:row.every((v,k)=>equal(v,vs[k],i,k)));
   const paths=q.paths.filter(p=>history.every((h,i)=>matches(p[i],h,i)));
   const candidates=paths.map(p=>p[index]);
   const correct=candidates.some(row=>matches(row,values,index));

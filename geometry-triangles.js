@@ -82,6 +82,7 @@
   };
   const calculate=(unknown,a,b,result)=>{
    work.push(step('計算所求角','∴',unknown,' = ',N(),' ',O(),' ',N(),' ',O(),' ',N(),' = ',N(),'（',R(),'）'));
+   work.at(-1).subtrahendIndices=[2,4];
    solutions=solutions.map(p=>[...p,['180°','－',p.at(-1)[1],'－',p.at(-1)[3],result+'°','計算']]);
   };
   let drawing,instruction,answer,method=0,metrics;
@@ -111,6 +112,7 @@
     add(step('代入圖中的角度','∴','x ',O(),' ',N(),' ',O(),' ',N(),' ',O(),' y = ',N(),'（',R(),'）'),[['＋',g+'°','＋',a+'°','＋','180°','等量代換']]);
     add(step('代入已求得及已知角度','∴',N(),' ',O(),' ',N(),' ',O(),' ',N(),' ',O(),' y = ',N(),'（',R(),'）'),[[x+'°','＋',g+'°','＋',a+'°','＋','180°','等量代換']]);
     add(step('計算所求角','∴','y = ',N(),' ',O(),' ',N(),' ',O(),' ',N(),' ',O(),' ',N(),' = ',N(),'（',R(),'）'),[['180°','－',x+'°','－',g+'°','－',a+'°',y+'°','計算']]);
+    work.at(-1).subtrahendIndices=[2,4,6];
    }else{
     add(step('列出平角關係','∵',A(),' ',O(),' ',A(),' = ',N(),'（',R(),'）'),[[leftMiddle,'＋',rightMiddle,'180°','平角定義'],[rightMiddle,'＋',leftMiddle,'180°','平角定義']]);
     // Addition is commutative; put the known angle first for substitution.
